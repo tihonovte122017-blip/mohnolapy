@@ -106,7 +106,7 @@ const MH = window.MH = {};
   const quad = (a, b, c, d, n, uv, l, o) => { V(a, n, uv[0], uv[1], l, o); V(b, n, uv[2], uv[1], l, o); V(c, n, uv[2], uv[3], l, o); V(a, n, uv[0], uv[1], l, o); V(c, n, uv[2], uv[3], l, o); V(d, n, uv[0], uv[3], l, o); };
   function box(c, h, yaw, l, o = {}) {
     const cs = Math.cos(yaw), sn = Math.sin(yaw), S = o.s || .5, W = (x, y, z) => [c[0] + x * cs + z * sn, c[1] + y, c[2] - x * sn + z * cs], R = (x, y, z) => [x * cs + z * sn, y, -x * sn + z * cs];
-    const [a, b, e] = h, f = rnd() * 4;
+    const [a, b, e] = h, f = o.f === undefined ? rnd() * 4 : o.f;
     for (const s of [1, -1]) {
       quad(W(-a, b * s, -e), W(a, b * s, -e), W(a, b * s, e), W(-a, b * s, e), R(0, s, 0), [f, f, f + 2 * a * S, f + 2 * e * S], l, o);
       quad(W(-a, -b, e * s), W(a, -b, e * s), W(a, b, e * s), W(-a, b, e * s), R(0, 0, s), [f, f, f + 2 * a * S, f + 2 * b * S], l, o);
@@ -178,13 +178,24 @@ const MH = window.MH = {};
     for (let i = 0, k = 0; i < 300 && k < 26; i++) { const x = (rnd() - .5) * 84, z = (rnd() - .5) * 84; if (!free(x, z, -2)) continue; const t = rock(x, z, .6 + rnd() * 1.1, rnd() < .6 ? L.moss : L.rock); if (k % 8 === 0) SPOTS.push([x, t + .6, z]); k++; }
     for (let i = 0, k = 0; i < 300 && k < 20; i++) { const x = (rnd() - .5) * 80, z = (rnd() - .5) * 80; if (!free(x, z, -2.2)) continue; mushroom(x, z, .8 + rnd() * .9); k++; }
     for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 46, x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z); if (y < 1.2 || gny < .84 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 4.5 || Math.hypot(x - TEMPLE[0], z - TEMPLE[1]) < 7.5) continue; const s = .25 + rnd() * .3, b = rnd() * 3.14; for (const e of [0, 1.57]) { const c = Math.cos(b + e) * s, d = Math.sin(b + e) * s; quad([x - c, y - .03, z - d], [x + c, y - .03, z + d], [x + c, y + s * 1.3, z + d], [x - c, y + s * 1.3, z - d], [0, 1, 0], [0, 1, 1, 0.02], L.blades, { ao: .85 }); } }
-    const cut = {}, sec = (k, fn) => { const a = out.length / F; fn(); cut[k] = [a, out.length / F - a]; }; cut.island = [0, out.length / F]; sec('mine', buildMine); sec('lobby', buildLobby); sec('school', buildSchool); sec('back', buildBack); sec('castle', buildCastle); sec('water', buildWater); sec('hall', buildHall);
+    const cut = {}, sec = (k, fn) => { const a = out.length / F; fn(); cut[k] = [a, out.length / F - a]; }; cut.island = [0, out.length / F]; sec('mine', buildMine); sec('lobby', buildLobby); sec('school', buildSchool); sec('back', buildBack); sec('castle', buildCastle); sec('water', buildWater); sec('hall', buildHall); sec('deep', buildDeep);
     const r = bake(); r.cut = cut; return r;
   }
   /* ---------- шахта: отдельное подземелье в стороне от острова ---------- */
   const MINE = { x: 82, y: 10, z: -18, c: 4, h: 3.5, start: [84, 11, -16], open: [], lake: [116, 10, 16], lr: 1.3 }, ORES = [];
   const MAP = ['..##.....', '#.##.###.', '#....#...', '###.##.##', '....#....', '.##...##.', '.#..#.#..', '.#.##...#', '...#..#..'];
+  /* ход из пещеры в шахту: буква «П», построена и у пещеры, и у шахты; посередине игра незаметно меняет карту */
+  const TUN = [21, 0, -71.3];
+  function buildTunnel(mine) {
+    const o = mine ? TUN : [0, 0, 0], B = (c, h, l = L.rock, e) => { const k = out.length; box(c, h, 0, l, { ...e, ghost: true, f: hash(c[0] * 9, c[2] * 9 + c[1]) * 4 }); for (let i = k; i < out.length; i += F) { out[i] += o[0]; out[i + 2] += o[2]; } if (!e) solid.box([c[0] + o[0], c[1], c[2] + o[2]], h); }, W = (x, z, hx, hz) => B([x, 11.25, z], [hx, 1.25, hz]);
+    B([57.9, 9.85, 52], [2.1, .15, 5.3], L.dirt); B([57.78, 12.65, 52], [1.98, .15, 5.3]); W(55.95, 52, .15, 5.3); W(58.05, 52, .15, 3.1); W(57.9, 46.95, 1.8, .15); W(57.9, 57.05, 1.8, .15); W(58.95, 49.05, .75, .15); W(58.95, 54.95, .75, .15);
+    for (const z of [49.8, 54.2]) { for (const s of [-1, 1]) B([57 + s * .8, 11.25, z], [.09, 1.25, .09], L.plank); B([57, 12.38, z], [.9, .11, .1], L.plank); }
+    for (const z of [48, 56]) { B([57, 12.35, z], [.08, .12, .08], L.crystal, { e: 1.2, ghost: true }); LAMPS.push([57 + o[0], 12.1, z + o[2], 4, 0, 1]); }
+    if (!mine) { W(59.9, 56, .1, .9); B([59.85, 13.25, 48], [.15, .75, 1.5]); W(59.85, 46.8, .15, .3); W(59.85, 49.2, .15, .3); return; }
+    W(59.9, 48, .1, .9); B([60.5, 9.85, 56], [.5, .15, 1.05], L.dirt); B([60.2, 12.65, 56], [.5, .15, 1.05]); W(60.2, 54.95, .5, .15); W(60.2, 57.05, .5, .15); W(60.85, 54.2, .15, .9); W(60.85, 57.1, .15, .2); B([60.85, 13, 55.3], [.15, .5, 2]);
+  }
   function buildMine() {
+    buildTunnel(1);
     /* озеро в дальнем углу: берег из камней, воду рисует игра */
     for (let i = 0; i < 14; i++) { const a = i * .4488, r = .17 + .06 * hash(i, 5), p = [MINE.lake[0] + Math.cos(a) * 1.42, MINE.y + .06, MINE.lake[2] + Math.sin(a) * 1.42]; blob(p, [r, r, r], L.moss, .25, 1); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .9); }
     machBox(MACH[1]);
@@ -192,15 +203,16 @@ const MH = window.MH = {};
     const wob = p => { const k = (noise(p[0] * .9 + p[1] * .7 + 20, p[2] * .9 + p[1] * .5 + 20) - .5) * .5; return k; };
     const face = (o, u, v, n, l) => { const S = 5; for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) { const P = (i, j) => { const p = [0, 1, 2].map(k => o[k] + u[k] * i / S + v[k] * j / S), e = i * j * (S - i) * (S - j) ? 1 : 0, w = n[1] === 1 && Math.hypot(p[0] - MINE.lake[0], p[2] - MINE.lake[2]) < 2.4 ? -.05 * e : wob(p) * .9 * e; return p.map((q, k) => q + n[k] * w); }, U = (i, j) => [i / S * 2, j / S * 2]; const A = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a, b + 1]]; for (const [i, j] of A) { const t = U(i, j); V(P(i, j), n, t[0], t[1], l); } } };
     solid.box([X + 18, Y - .5, Z + 18], [19, .5, 19]); solid.box([X + 18, Y + HT + .5, Z + 18], [19, .5, 19]);
-    for (const [cx, cz, hx, hz] of [[X - .5, Z + 18, .5, 19], [X + 36.5, Z + 18, .5, 19], [X + 18, Z - .5, 19, .5], [X + 18, Z + 36.5, 19, .5]]) solid.box([cx, Y + 2, cz], [hx, 2.5, hz]);
+    for (const [cx, cz, hx, hz] of [[X - .5, -17.6, .5, 1.4], [X - .5, 2.3, .5, 16.7], [X + 36.5, Z + 18, .5, 19], [X + 18, Z - .5, 19, .5], [X + 18, Z + 36.5, 19, .5]]) solid.box([cx, Y + 2, cz], [hx, 2.5, hz]);
     for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
       const x = X + i * C, z = Z + j * C; if (!op(i, j)) { solid.box([x + 2, Y + HT / 2, z + 2], [2, HT / 2 + .2, 2]); continue; }
       MINE.open.push([x + 2, Y, z + 2]); face([x, Y, z], [C, 0, 0], [0, 0, C], [0, 1, 0], L.dirt); face([x, Y + HT, z], [C, 0, 0], [0, 0, C], [0, -1, 0], L.rock);
       const W = [[i - 1, j, [x, Y, z], [0, 0, C], [1, 0, 0]], [i + 1, j, [x + C, Y, z], [0, 0, C], [-1, 0, 0]], [i, j - 1, [x, Y, z], [C, 0, 0], [0, 0, 1]], [i, j + 1, [x, Y, z + C], [C, 0, 0], [0, 0, -1]]];
-      for (const [a, b, o, u, n] of W) if (!op(a, b)) { face(o, u, [0, HT, 0], n, L.rock); if (rnd() < .5) { const s = .2 + rnd() * .6, hgt = .6 + rnd() * 1.6; ORES.push({ p: [o[0] + u[0] * s + n[0] * .12, Y + hgt, o[2] + u[2] * s + n[2] * .12], n, rich: rnd() < .22, hp: 3, t: 0, r: rnd() * 6 }); } }
+      for (const [a, b, o, u, n] of W) if (!op(a, b)) { if (a >= 0 || j) face(o, u, [0, HT, 0], n, L.rock); if (rnd() < .5) { const s = .2 + rnd() * .6, hgt = .6 + rnd() * 1.6; ORES.push({ p: [o[0] + u[0] * s + n[0] * .12, Y + hgt, o[2] + u[2] * s + n[2] * .12], n, rich: rnd() < .22, hp: 3, t: 0, r: rnd() * 6 }); } }
       if ((i + j) % 2 === 0) { const wx = op(i - 1, j) || op(i + 1, j); for (const s of [1.72, -1.72]) box([x + 2 + (wx ? 0 : s), Y + HT / 2, z + 2 + (wx ? s : 0)], [.13, HT / 2, .13], 0, L.plank); box([x + 2, Y + HT - .22, z + 2], wx ? [.15, .14, 1.9] : [1.9, .14, .15], 0, L.plank); if ((i * 3 + j) % 4 < 2) { const c = [x + 2, Y + HT - .62, z + 2]; box(c, [.1, .13, .1], .4, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([c[0], c[1] - .1, c[2], 5]); } }
       const rail = op(i + 1, j) && i + j < 15; if (rail) for (let k = 0; k < 6; k++) box([x + 2 + k * .67, Y + .05, z + 2], [.09, .04, .62], 0, L.plank, { ghost: true }); if (rail) for (const s of [.42, -.42]) box([x + 4, Y + .13, z + 2 + s], [2, .04, .035], 0, L.rock, { ghost: true });
     }
+    for (let k = ORES.length; k--;) { const p = ORES[k].p; if (p[0] < X + .3 && p[2] > -16.7 && p[2] < -13.9) ORES.splice(k, 1); }
     { const c = [X + 10, Y + .62, Z + 10]; box(c, [.7, .36, .5], 0, L.plank); box([c[0], c[1] + .34, c[2]], [.55, .12, .38], 0, L.crystal, { e: .35 }); for (const a of [-.45, .45]) for (const b of [-.42, .42]) tube([c[0] + a, Y + .22, c[2] + b - .04], [c[0] + a, Y + .22, c[2] + b + .04], .17, .17, L.rock, 10, { cap: 1 }); }
   }
   /* ---------- лобби «Дупло»: комната внутри огромного дерева ---------- */
@@ -221,21 +233,47 @@ const MH = window.MH = {};
     { const p = at(.1, 4.4, 0); tube([p[0], Y, p[2]], [p[0], Y + .6, p[2]], .2, .14, L.bone, 8); blob([p[0], Y + .6, p[2]], [.7, .34, .7], L.crystal, .1, 2, { e: .5 }); solid.cap([p[0], Y + .4, p[2]], [p[0], Y + .41, p[2]], .52, BOUNCE); LAMPS.push([p[0], Y + .5, p[2], 2.2, 1]); }
   }
   /* ---------- пещера за лобби: через монстров к шахте ---------- */
-  const CAVE = { x: 60, z: 37.5, c: 3, h: 4, open: [], door: 92, mine: [63.6, 10, 48] };
+  const CAVE = { x: 60, z: 37.5, c: 3, h: 4, open: [], door: 92, wall: 64.7, mine: [63.6, 10, 48], hole: (i, j, a) => i === 0 && j === 3 && a === -1 };
   function buildCave() {
-    const at = hall(CAVE, ['###########', '##...##..##', '#..#.....##', '#.....#.....', '#..#.....##', '##...##..##', '###########'], L.dirt, L.rock, L.rock, [.4, 1.3]), Y = 10, [mx, , mz] = CAVE.mine;
+    buildTunnel(0);
+    const at = hall(CAVE, ['###########', '##...##..##', '#..#.....##', ',.....#.....', '#..#.....##', '##...##..##', '###########'], L.dirt, L.rock, L.rock, [.4, 1.3]), Y = 10, [mx, , mz] = CAVE.mine;
     for (const s of [-1, 1]) box([mx - .2, Y + 1.3, mz + s * 1.15], [.16, 1.3, .16], 0, L.plank); box([mx - .2, Y + 2.72, mz], [.2, .16, 1.45], 0, L.plank); LAMPS.push([mx + .7, Y + 2.2, mz, 6]);
     for (let k = 0; k < 16; k++) box([mx + .5 + k * .67, Y + .05, mz], [.09, .04, .62], 0, L.plank, { ghost: true }); for (const s of [.42, -.42]) box([mx + 5.5, Y + .13, mz + s], [5.3, .04, .035], 0, L.rock, { ghost: true });
     for (const [i, j] of [[9.6, 3], [7.5, 2], [7.5, 4], [4, 3], [3, 1], [3, 5], [1, 2], [1, 4]]) { const p = at(i, j, CAVE.h - .3); box(p, [.13, .16, .13], .4, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([p[0], p[1] - .2, p[2], 5, j % 2 ? 0 : 1]); }
     for (const [i, j, r] of [[2.3, 1.2, .35], [8.3, 4.8, .4], [1.3, 4.2, .3]]) { const p = at(i, j, r * .5); blob(p, [r, r, r], L.rock, .25, 2); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .95); }
   }
+  /* ---------- под озером: шахта-бублик. Квадрат 40×40 м повторён 3×3, игра незаметно возвращает игрока в средний ---------- */
+  const DEEP = { x: 320, z: -60, y: 10, c: 4, n: 10, h: 6, per: 40, ores: [], open: [], map: [] };
+  {
+    const n = DEEP.n, M = Array.from({ length: n }, () => Array(n).fill(0)), seen = new Set(), W = v => (v + n) % n; let k = 0; const R = () => hash(++k, 77), D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const go = (i, j) => { seen.add(i + ',' + j); M[j][i] = 1; for (const [a, b] of D.map(d => [R(), d]).sort((p, q) => p[0] - q[0]).map(p => p[1])) { const x = W(i + 2 * a), z = W(j + 2 * b); if (!seen.has(x + ',' + z)) { M[W(j + b)][W(i + a)] = 1; go(x, z); } } }; go(2, 2);
+    /* лишние проходы, но без прямой видимости сквозь весь квадрат */
+    const full = () => M.some(r => r.every(c => c)) || M[0].some((_, i) => M.every(r => r[i])); for (let t = 0; t < 14; t++) { const i = R() * n | 0, j = R() * n | 0; if (M[j][i] || i % 2 === j % 2) continue; M[j][i] = 1; if (full()) M[j][i] = 0; }
+    /* глухой ряд перегородил бы бублик: открываем в нём проходы */
+    for (let a = 1; a < n; a += 2) for (const col of [0, 1]) { const at = (b, c) => col ? M[b][W(c)] : M[W(c)][b], set = (b, v) => { if (col) M[b][a] = v; else M[a][b] = v; }; if (Array.from({ length: n }, (_, b) => at(b, a)).some(c => c)) continue; for (let b = 0, k = 0; b < n && k < 2; b += 2) if (at(b, a - 1) && at(b, a + 1)) { set(b, 1); if (full()) set(b, 0); else k++; } }
+    DEEP.map = M;
+  }
+  function buildDeep() {
+    const { x: X, y: Y, z: Z, c: C, n: N, h: HT, map: M } = DEEP, T = N * 3, op = (i, j) => M[(j + N) % N][(i + N) % N], S = 3, H2 = T * C / 2;
+    solid.box([X + H2, Y - .5, Z + H2], [H2, .5, H2]); solid.box([X + H2, Y + HT + .5, Z + H2], [H2, .5, H2]);
+    const face = (o, u, v, n, l, s) => { const P = (i, j) => { const e = i * j * (S - i) * (S - j) ? (hash(s * 31 + i * 7 + j, 5) - .5) * .5 : 0; return [0, 1, 2].map(k => o[k] + u[k] * i / S + v[k] * j / S + n[k] * e); }; for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) for (const [i, j] of [[a, b], [a + 1, b], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a, b + 1]]) V(P(i, j), n, i / S * 2, j / S * 2, l); };
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const x = X + i * C, z = Z + j * C, bi = i % N, bj = j % N, id = bj * N + bi, mid = i >= N && i < 2 * N && j >= N && j < 2 * N; if (!op(i, j)) { solid.box([x + 2, Y + HT / 2, z + 2], [2, HT / 2 + .2, 2]); continue; }
+      if (mid) DEEP.open.push([x + 2, Y, z + 2]); face([x, Y, z], [C, 0, 0], [0, 0, C], [0, 1, 0], L.sand, id * 6); face([x, Y + HT, z], [C, 0, 0], [0, 0, C], [0, -1, 0], L.moss, id * 6 + 1);
+      [[i - 1, j, [x, Y, z], [0, 0, C], [1, 0, 0]], [i + 1, j, [x + C, Y, z], [0, 0, C], [-1, 0, 0]], [i, j - 1, [x, Y, z], [C, 0, 0], [0, 0, 1]], [i, j + 1, [x, Y, z + C], [C, 0, 0], [0, 0, -1]]].forEach(([a, b, o, u, n], k) => {
+        if (op(a, b)) return; face(o, u, [0, HT, 0], n, L.rock, id * 6 + 2 + k); if (mid) for (let e = 0; e < 2; e++) if (hash(id * 9 + k * 2 + e, 11) < .55) { const s = .15 + hash(id * 9 + k, 13 + e) * .7, y = .6 + e * 2.3 + hash(id * 9 + k, 17 + e) * 1.9; DEEP.ores.push({ b: [o[0] + u[0] * s + n[0] * .12, Y + y, o[2] + u[2] * s + n[2] * .12], p: [0, -99, 0], n, rich: true, g: 'gem', key: '', on: false, hp: 0, t: 0, r: hash(id, k + 20) * 6, i: DEEP.ores.length }); } });
+      /* водоросли и светящиеся кристаллы */
+      for (let k = 0; k < 4; k++) if (hash(id * 5 + k, 31) < .6) { const px = x + .5 + hash(id * 5 + k, 32) * 3, pz = z + .5 + hash(id * 5 + k, 33) * 3, s = .35, t = .8 + hash(id * 5 + k, 34) * 2.2; for (const e of [0, 1.57]) { const c = Math.cos(k + e) * s, d = Math.sin(k + e) * s; quad([px - c, Y - .05, pz - d], [px + c, Y - .05, pz + d], [px + c, Y + t, pz + d], [px - c, Y + t, pz - d], [0, 1, 0], [0, 1, 1, .02], L.blades, { ao: .9 }); } }
+      if (hash(id, 41) < .4) { const c = [x + 2, hash(id, 42) < .5 ? Y + .25 : Y + HT - .3, z + 2]; box(c, [.16, .24, .16], .5, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([c[0], c[1] + (c[1] > Y + 2 ? -.3 : .3), c[2], 6, bi % 2]); }
+    }
+  }
   /* ---------- карты-помещения: сетка клеток ---------- */
   const MAPS = {
-    island: { name: 'Остров' }, mine: { name: 'Шахта', open: MINE.open, start: MINE.start, amb: [0, 0, 0] }, lobby: { name: 'Лобби', open: CAVE.open, amb: [.03, .025, .02] },
+    island: { name: 'Остров' }, mine: { name: 'Шахта', open: MINE.open, start: MINE.start, amb: [0, 0, 0] }, deep: { name: 'Глубина', open: DEEP.open, start: [370, 12.5, -10], amb: [.07, .21, .27] }, lobby: { name: 'Лобби', open: CAVE.open, amb: [.03, .025, .02] },
     school: { name: 'Школа', x: 140, z: -24, c: 3, h: 3.6, open: [], start: [160, 11, -6], amb: [.34, .36, .38] },
     back: { name: 'Бэкрумс', x: 140, z: 30, c: 3, h: 3, open: [], start: [162, 11, 52], amb: [.30, .27, .15] },
     castle: { name: 'Замок', x: 200, z: -40, c: 3, h: 9, open: [], start: [224, 11, -8], amb: [.07, .08, .15] },
-    water: { name: 'Вода', x: 200, z: 20, w: 30, l: 300, h: 8, lvl: 10.4, top: 10.75, start: [215, 11.4, 22], amb: [.16, .30, .34] }
+    water: { name: 'Вода', x: 200, z: 20, w: 56, l: 300, h: 8, lvl: 10.4, top: 10.75, start: [228, 11.4, 22], amb: [.16, .30, .34] }
   };
   /* зал: за чертой z = line опасно, перед ней — сцены с монстрами */
   MAPS.hall = { name: 'Зал', x: 260, z: -20, c: 3, h: 9, open: [], high: [], line: -2, start: [278, 11, -6], scenes: [-3, -2, -1, 0, 1, 2, 3].map(i => [278 + i * 4.1, 10.3, -15.1]), amb: [.30, .31, .36] };
@@ -246,7 +284,7 @@ const MH = window.MH = {};
     for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) {
       const x = X + i * C, z = Z + j * C; if (!op(i, j)) { if ([-1, 0, 1].some(a => [-1, 0, 1].some(b => op(i + a, j + b)))) solid.box([x + C / 2, Y + HT / 2, z + C / 2], [C / 2, HT / 2 + .2, C / 2]); continue; }
       if (map[j][i] === '.') M.open.push([x + C / 2, Y, z + C / 2]); face([x, Y, z], [C, 0, 0], [0, 0, C], [0, 1, 0], fl, .4); face([x, Y + HT, z], [C, 0, 0], [0, 0, C], [0, -1, 0], ce, .4);
-      for (const [a, b, o, u, nn] of [[i - 1, j, [x, Y, z], [0, 0, C], [1, 0, 0]], [i + 1, j, [x + C, Y, z], [0, 0, C], [-1, 0, 0]], [i, j - 1, [x, Y, z], [C, 0, 0], [0, 0, 1]], [i, j + 1, [x, Y, z + C], [C, 0, 0], [0, 0, -1]]]) if (!op(a, b)) face(o, u, [0, HT, 0], nn, wa, vs[0], vs[1]);
+      for (const [a, b, o, u, nn] of [[i - 1, j, [x, Y, z], [0, 0, C], [1, 0, 0]], [i + 1, j, [x + C, Y, z], [0, 0, C], [-1, 0, 0]], [i, j - 1, [x, Y, z], [C, 0, 0], [0, 0, 1]], [i, j + 1, [x, Y, z + C], [C, 0, 0], [0, 0, -1]]]) if (!op(a, b) && !(M.hole && M.hole(i, j, a))) face(o, u, [0, HT, 0], nn, wa, vs[0], vs[1]);
     }
     return (i, j, y = 0) => [X + (i + .5) * C, Y + y, Z + (j + .5) * C];
   }
@@ -310,12 +348,12 @@ const MH = window.MH = {};
       if (!m) {
         let ao = 1; for (const t of [.12, .35, .8]) { query(x + nx * t, y + ny * t, z + nz * t); ao -= clamp(t - q.d, 0, t) * .42 / t; }
         let sh = x < 70 && nx * MOON[0] + ny * MOON[1] + nz * MOON[2] > 0 ? 1 : 0, t = .25; while (sh > .05 && t < 15) { const px = x + nx * .06 + MOON[0] * t, py = y + ny * .06 + MOON[1] * t, pz = z + nz * .06 + MOON[2] * t; query(px, py, pz); let d = q.d; q.d = 1.1; shade.near(px, py, pz); const ds = q.d; sh = Math.min(sh, clamp(d * 9 / Math.sqrt(t) + .02, 0, 1)); if (ds < .1) sh = Math.min(sh, .25); t += clamp(Math.min(d, ds + .2), .2, 1); }
-        let lw = 0, lg = 0; for (const l of LAMPS) { const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < l[3] * l[3] * 2) { const d = Math.sqrt(d2) + .01, a = clamp(1 - d / (l[3] * 1.4), 0, 1); const k = a * a * (.35 + .65 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)) * 1.6; if (l[4]) lg += k; else lw += k; } }
+        let lw = 0, lg = 0; const tun = y < 12.9 && (x < 59.99 && x > 55 && z > 46 && z < 58 || x < 80.99 && x > 76 && z > -25.5 && z < -13.5); for (const l of LAMPS) { if (tun && !l[5]) continue; const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < l[3] * l[3] * 2) { const d = Math.sqrt(d2) + .01, a = clamp(1 - d / (l[3] * 1.4), 0, 1); const k = a * a * (.35 + .65 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)) * 1.6; if (l[4]) lg += k; else lw += k; } }
         memo.set(key, m = [Math.max(.12, ao), sh, Math.min(lw, 1.8), Math.min(lg, 1.3)]);
       }
       v[o + 11] = src[s + 11]; v[o + 12] = m[0] * src[s + 12]; v[o + 13] = m[1]; v[o + 14] = m[2]; v[o + 15] = m[3];
     }
     return { data: v, count: n };
   }
-  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, CAVE, MACH, MAPS, LAYERS, dyn, MINE, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, SLICK, ico });
+  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, CAVE, MACH, MAPS, LAYERS, dyn, TUN, MINE, DEEP, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, SLICK, ico });
 })();

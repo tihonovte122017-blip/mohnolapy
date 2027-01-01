@@ -101,7 +101,7 @@ const MH = window.MH = {};
 
   /* ---------- сборка геометрии ---------- */
   const F = 13; let out = [];
-  const LAMPS = [], SPOTS = [], BOUNCE = 1;
+  const LAMPS = [], SPOTS = [], BOUNCE = 1, SLICK = 2;
   const V = (p, n, u, v, l, o = {}) => out.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, l, o.l2 === undefined ? l : o.l2, o.w || 0, o.e || 0, o.ao === undefined ? 1 : o.ao);
   const quad = (a, b, c, d, n, uv, l, o) => { V(a, n, uv[0], uv[1], l, o); V(b, n, uv[2], uv[1], l, o); V(c, n, uv[2], uv[3], l, o); V(a, n, uv[0], uv[1], l, o); V(c, n, uv[2], uv[3], l, o); V(d, n, uv[0], uv[3], l, o); };
   function box(c, h, yaw, l, o = {}) {
@@ -268,7 +268,7 @@ const MH = window.MH = {};
   function buildWater() {
     const { x: X, z: Z, w: W, l: N, h: HT } = MAPS.water, Y = 10; for (let j = 0; j < 22; j++) for (let i = 0; i < 7; i++) { const x = X + i * 2, z = Z + j * 2, q4 = y => [[x, y, z], [x + 2, y, z], [x + 2, y, z + 2], [x, y, z + 2]], uv = [x * .3, z * .3, x * .3 + .6, z * .3 + .6]; quad(...q4(Y), [0, 1, 0], uv, L.pool); quad(...q4(Y + HT), [0, -1, 0], uv, L.panel); }
     const wall = (o, u, n, m) => { for (let a = 0; a < m; a++) for (let b = 0; b < 4; b++) { const P = (i, j) => [o[0] + u[0] * i, Y + j * 2, o[2] + u[2] * i]; quad(P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), n, [a * .6, b * .6, a * .6 + .6, b * .6 + .6], L.pool); } }; wall([X, 0, Z], [0, 0, 2], [1, 0, 0], 22); wall([X + W, 0, Z], [0, 0, 2], [-1, 0, 0], 22); wall([X, 0, Z], [2, 0, 0], [0, 0, 1], 7); wall([X, 0, Z + N], [2, 0, 0], [0, 0, -1], 7);
-    for (const [c, h] of [[[X + 7, Y - .5, Z + 22], [8, .5, 23]], [[X + 7, Y + HT + .5, Z + 22], [8, .5, 23]], [[X - .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + W + .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + 7, Y + 4, Z - .5], [8, 5, .5]], [[X + 7, Y + 4, Z + N + .5], [8, 5, .5]]]) solid.box(c, h);
+    for (const [c, h] of [[[X + 7, Y - .5, Z + 22], [8, .5, 23]], [[X + 7, Y + HT + .5, Z + 22], [8, .5, 23]], [[X - .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + W + .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + 7, Y + 4, Z - .5], [8, 5, .5]], [[X + 7, Y + 4, Z + N + .5], [8, 5, .5]]]) solid.box(c, h, 0, c[1] > Y ? SLICK : 0); /* за скользкие стены бассейна не ухватиться */
     for (const z of [2, N - 2]) { box([X + 7, Y + .375, Z + z], [7, .375, 2], 0, L.brick); for (const s of [1.5, 12.5]) { box([X + s, Y + 1.9, Z + z], [.1, .16, .1], .4, L.crystal, { e: 1.3, ghost: true }); tube([X + s, Y + .7, Z + z], [X + s, Y + 1.75, Z + z], .06, .05, L.bark, 6); LAMPS.push([X + s, Y + 2, Z + z, 6]); } }
     { const z = Z + N - .6; for (const s of [-1, 1]) box([X + 7 + s * 1.1, Y + 1.9, z], [.18, 1.2, .2], 0, L.brick); box([X + 7, Y + 3.25, z], [1.45, .18, .25], 0, L.brick); } for (let j = 0; j < 5; j++) for (const s of [-1, 1]) { const p = [X + 7 + s * 6.9, Y + 4.2, Z + 6 + j * 8]; box(p, [.06, .5, .9], 0, L.crystal, { e: .7, ghost: true }); LAMPS.push([p[0] - s * .6, p[1], p[2], 5, 1]); }
   }
@@ -306,5 +306,5 @@ const MH = window.MH = {};
     }
     return { data: v, count: n };
   }
-  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, MACH, MAPS, LAYERS, dyn, MINE, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, ico });
+  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, MACH, MAPS, LAYERS, dyn, MINE, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, SLICK, ico });
 })();

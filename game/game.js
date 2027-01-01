@@ -173,7 +173,7 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
   function hook(h, t, dt) {
     const e = eff(h), v = h.ep ? mul(sub(e, h.ep), 1 / dt) : [0, 0, 0]; h.ep = e; h.ev = m3v(rY(P.yaw), v); if (h.a && h.held) { const k = dot(sub(t, h.a), h.n); if (k < 0 && h.dig - k < .35 * G.S) { h.dig -= k; h.a = add(h.a, h.n, k); } } if (h.a || h.cd > 0 || h.tr || h.bit || h.dl) return;
     const S = G.S, sw = len(v) > 1.2, lim = (h.grip ? .15 : .07) * S; if (!h.grip && !sw) return; let b = null;
-    for (const l of PK) { const p = toW(add(h.l, m3v(h.r, l))); query(p[0], p[1], p[2]); if (q.d < lim && q.tag !== MH.BOUNCE && q.y > -.6 && (h.grip || Math.abs(q.y) < .6) && (!b || q.d < b.d)) b = { d: q.d, n: [q.x, q.y, q.z], p: q.p, w: p }; }
+    for (const l of PK) { const p = toW(add(h.l, m3v(h.r, l))); query(p[0], p[1], p[2]); if (q.d < lim && q.tag !== MH.BOUNCE && q.tag !== MH.SLICK && q.y > -.6 && (h.grip || Math.abs(q.y) < .6) && (!b || q.d < b.d)) b = { d: q.d, n: [q.x, q.y, q.z], p: q.p, w: p }; }
     if (!b || !h.grip && (dot(h.ev, b.n) > -.8 || MH.ORES.some(o => G.map === 'mine' && o.hp > 0 && len(sub(o.p, b.w)) < 1))) return;
     h.a = t.slice(); h.n = b.n; h.pl = b.p; h.held = true; h.dig = 0; h.auto = !h.grip; snd.thump(b.w, 5); snd.tone(b.w, 1500, 900, .08, .15, 'triangle'); burst(b.w, [1, .85, .5], 6); buzz(h, .9, 60);
   }
@@ -186,9 +186,9 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
         if (!h.a) h.held = false; if (h.ci !== (h.item || '') + G.form || !h.c) { h.ci = (h.item || '') + G.form; h.c = toW(eff(h)); h.a = null; h.held = false; } const t = toW(eff(h)); h.cd -= dt; if (!h.ok) { h.a = null; h.c = t; continue; }
         const pk = G.form === 8 && h.i; if (h.auto && (h.grip || !h.a)) h.auto = false; if (h.a) { const o = sub(t, h.a); if (h.held && !h.grip && !(h.auto && pk && dot(h.ev, h.n) < 1.3)) { h.auto = false; h.a = null; h.held = false; h.cd = .05; } else if (!h.held && dot(o, h.n) > .006 * S || len(o) > .7 * S) { h.a = null; h.held = false; h.cd = .04; } }
         /* хват: сжатая рука держится за любую поверхность рядом */
-        if (pk) hook(h, t, dt); else if (h.grip && !h.item && !h.tr && !h.bit && !h.dl && !h.held && h.cd <= 0) { query(t[0], t[1], t[2]); if (q.d < R + .12 * S && q.tag !== MH.BOUNCE && (G.form !== 8 || Math.abs(q.y) < .6)) { if (!h.a) { snd.thump(t, 1.5); buzz(h, .35, 30); } h.a = t.slice(); h.n = [q.x, q.y, q.z]; h.pl = q.p; h.held = true; } }
-        if (!h.a && h.cd <= 0 && G.form !== 8) { const c = sweep(h.c, t, R); if (c && dot(sub(t, h.c), c.n) < .002) { h.a = c.p; h.n = c.n; h.pl = c.pl; const v = len(h.v); snd.thump(c.p, v); buzz(h, .15 + v * .12, 25); if (c.tag === MH.BOUNCE) { P.vel = add(P.vel, c.n, 7.5); h.a = null; h.cd = .25; snd.tone(c.p, 180, 420, .25, .3); } } }
-        if (h.a) { pushes.push([h, sub(h.a, t)]); any = true; } else h.c = t;
+        if (pk) hook(h, t, dt); else if (h.grip && !h.item && !h.tr && !h.bit && !h.dl && !h.held && h.cd <= 0) { query(t[0], t[1], t[2]); if (q.d < R + .12 * S && q.tag !== MH.BOUNCE && q.tag !== MH.SLICK && (G.form !== 8 || Math.abs(q.y) < .6)) { if (!h.a) { snd.thump(t, 1.5); buzz(h, .35, 30); } h.a = t.slice(); h.n = [q.x, q.y, q.z]; h.pl = q.p; h.held = true; } }
+        if (!h.a && h.cd <= 0 && G.form !== 8) { const c = sweep(h.c, t, R); if (c && c.tag !== MH.SLICK && dot(sub(t, h.c), c.n) < .002) { h.a = c.p; h.n = c.n; h.pl = c.pl; const v = len(h.v); snd.thump(c.p, v); buzz(h, .15 + v * .12, 25); if (c.tag === MH.BOUNCE) { P.vel = add(P.vel, c.n, 7.5); h.a = null; h.cd = .25; snd.tone(c.p, 180, 420, .25, .3); } } }
+        if (h.a) { pushes.push([h, sub(h.a, t)]); any = true; } else { h.c = t; if (G.map === 'water') { query(t[0], t[1], t[2]); if (q.tag === MH.SLICK && q.d < R) h.c = add(t, [q.x, q.y, q.z], R - q.d); } }
       }
       if (any) {
         let m = [0, 0, 0]; pushes.forEach(x => m = add(m, x[1], 1 / pushes.length)); if (ch.speed) m = [m[0] * 1.8, m[1], m[2] * 1.8]; if (pushes.some(x => tipOf(x[0]) && !x[0].held)) m = [m[0] * 1.3, m[1], m[2] * 1.3];

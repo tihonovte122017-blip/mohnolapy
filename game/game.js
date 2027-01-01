@@ -168,6 +168,15 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
   const turn = a => { const h = P.head; P.yaw += a; P.rig = sub(h, m3v(rY(P.yaw), mul(P.hl, G.S))); P.vel = m3v(rY(a), P.vel); P.hands.forEach(d => { d.a = null; d.w = toW(d.l); d.c = toW(eff(d)); d.cd = .05; }); };
   function legs(dt) { const S = G.S, g = P.stick || [0, 0], f = m3v(P.hm, [0, 0, -1]), a = Math.atan2(-f[0], -f[2]), w = m3v(rY(a), [Math.abs(g[0]) > .15 ? g[0] : 0, 0, Math.abs(g[1]) > .15 ? g[1] : 0]), v = 2.9 * Math.sqrt(S) * (G.ch.speed ? 1.8 : 1), k = 1 - Math.exp(-9 * dt), H = 1.05 * S; P.vel[0] = mix(P.vel[0], w[0] * v, k); P.vel[2] = mix(P.vel[2], w[2] * v, k);
     const c = sweep(P.head, [P.head[0], P.head[1] - H - .12 * S, P.head[2]], .09 * S), D = c && c.n[1] > .5 ? P.head[1] - c.p[1] + .09 * S : 0; if (D && P.vel[1] < .6) { P.stand = c.pl; P.rig[1] += (H - D) * (1 - Math.exp(-12 * dt)); P.vel[1] = 9.8 * (G.ch.moon ? .17 : 1) * dt; if (P.leap) { P.vel[1] = (G.ch.jump ? 8 : 4.6) * Math.sqrt(S); snd.thump(P.head, 2); } P.stp = (P.stp || 0) + Math.hypot(P.vel[0], P.vel[2]) * dt; if (P.stp > 1.1 * S) { P.stp = 0; snd.thump(add(P.head, [0, -H, 0]), 1.2); } } }
+  /* кирка шахтёра: цепляется остриём, а не серединой; сжать кнопку или просто ударить в стену */
+  const PK = [[0, .4, -.25], [0, .4, .25], [0, .4, -.13], [0, .4, .13], [0, .42, 0], [0, .25, 0]];
+  function hook(h, t, dt) {
+    const e = eff(h), v = h.ep ? mul(sub(e, h.ep), 1 / dt) : [0, 0, 0]; h.ep = e; h.ev = m3v(rY(P.yaw), v); if (h.a && h.held) { const k = dot(sub(t, h.a), h.n); if (k < 0 && h.dig - k < .35 * G.S) { h.dig -= k; h.a = add(h.a, h.n, k); } } if (h.a || h.cd > 0 || h.tr || h.bit || h.dl) return;
+    const S = G.S, sw = len(v) > 1.2, lim = (h.grip ? .15 : .07) * S; if (!h.grip && !sw) return; let b = null;
+    for (const l of PK) { const p = toW(add(h.l, m3v(h.r, l))); query(p[0], p[1], p[2]); if (q.d < lim && q.tag !== MH.BOUNCE && q.y > -.6 && (h.grip || Math.abs(q.y) < .6) && (!b || q.d < b.d)) b = { d: q.d, n: [q.x, q.y, q.z], p: q.p, w: p }; }
+    if (!b || !h.grip && (dot(h.ev, b.n) > -.8 || MH.ORES.some(o => G.map === 'mine' && o.hp > 0 && len(sub(o.p, b.w)) < 1))) return;
+    h.a = t.slice(); h.n = b.n; h.pl = b.p; h.held = true; h.dig = 0; h.auto = !h.grip; snd.thump(b.w, 5); snd.tone(b.w, 1500, 900, .08, .15, 'triangle'); burst(b.w, [1, .85, .5], 6); buzz(h, .9, 60);
+  }
   function physics(dt) {
     const S = G.S, R = .055 * Math.max(S, .5), ch = G.ch; let pushes = [], any = false; carry(); const rig0 = P.rig.slice();
     if (ch.fly || G.out) {
@@ -175,14 +184,14 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
     } else {
       for (const h of P.hands) {
         if (!h.a) h.held = false; if (h.ci !== (h.item || '') + G.form || !h.c) { h.ci = (h.item || '') + G.form; h.c = toW(eff(h)); h.a = null; h.held = false; } const t = toW(eff(h)); h.cd -= dt; if (!h.ok) { h.a = null; h.c = t; continue; }
-        if (h.a) { const o = sub(t, h.a); if (h.held && !h.grip) { h.a = null; h.held = false; h.cd = .05; } else if (!h.held && dot(o, h.n) > .006 * S || len(o) > .7 * S) { h.a = null; h.held = false; h.cd = .04; } }
+        const pk = G.form === 8 && h.i; if (h.auto && (h.grip || !h.a)) h.auto = false; if (h.a) { const o = sub(t, h.a); if (h.held && !h.grip && !(h.auto && pk && dot(h.ev, h.n) < 1.3)) { h.auto = false; h.a = null; h.held = false; h.cd = .05; } else if (!h.held && dot(o, h.n) > .006 * S || len(o) > .7 * S) { h.a = null; h.held = false; h.cd = .04; } }
         /* хват: сжатая рука держится за любую поверхность рядом */
-        if (h.grip && !h.item && !h.tr && !h.bit && !h.dl && !h.held && h.cd <= 0) { query(t[0], t[1], t[2]); if (q.d < R + .12 * S && q.tag !== MH.BOUNCE && (G.form !== 8 || Math.abs(q.y) < .6)) { if (!h.a) { snd.thump(t, 1.5); buzz(h, .35, 30); } h.a = t.slice(); h.n = [q.x, q.y, q.z]; h.pl = q.p; h.held = true; } }
+        if (pk) hook(h, t, dt); else if (h.grip && !h.item && !h.tr && !h.bit && !h.dl && !h.held && h.cd <= 0) { query(t[0], t[1], t[2]); if (q.d < R + .12 * S && q.tag !== MH.BOUNCE && (G.form !== 8 || Math.abs(q.y) < .6)) { if (!h.a) { snd.thump(t, 1.5); buzz(h, .35, 30); } h.a = t.slice(); h.n = [q.x, q.y, q.z]; h.pl = q.p; h.held = true; } }
         if (!h.a && h.cd <= 0 && G.form !== 8) { const c = sweep(h.c, t, R); if (c && dot(sub(t, h.c), c.n) < .002) { h.a = c.p; h.n = c.n; h.pl = c.pl; const v = len(h.v); snd.thump(c.p, v); buzz(h, .15 + v * .12, 25); if (c.tag === MH.BOUNCE) { P.vel = add(P.vel, c.n, 7.5); h.a = null; h.cd = .25; snd.tone(c.p, 180, 420, .25, .3); } } }
         if (h.a) { pushes.push([h, sub(h.a, t)]); any = true; } else h.c = t;
       }
       if (any) {
-        let m = [0, 0, 0]; pushes.forEach(x => m = add(m, x[1], 1 / pushes.length)); if (ch.speed) m = [m[0] * 1.8, m[1], m[2] * 1.8]; if (pushes.some(x => tipOf(x[0]))) m = [m[0] * 1.3, m[1], m[2] * 1.3];
+        let m = [0, 0, 0]; pushes.forEach(x => m = add(m, x[1], 1 / pushes.length)); if (ch.speed) m = [m[0] * 1.8, m[1], m[2] * 1.8]; if (pushes.some(x => tipOf(x[0]) && !x[0].held)) m = [m[0] * 1.3, m[1], m[2] * 1.3];
         /* гладкая стена: одной рукой сползаешь, двумя с разных сторон держишься */
         const pinch = pushes.length === 2 && dot(pushes[0][0].n, pushes[1][0].n) < -.15, steep = pushes.every(x => x[0].n[1] < .35 && !x[0].held); if (steep && !pinch) { const s = .25 * dt * S; m[1] -= s; pushes.forEach(x => x[0].a[1] -= s); }
         const cap = 9 * Math.sqrt(Math.max(S, 1)) * (ch.speed ? 1.8 : 1) * dt, l = len(m); if (l > cap) m = mul(m, cap / l); P.rig = add(P.rig, m);
@@ -243,23 +252,24 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
   function cutDoll(d, k) { d.cut |= k; d.rest = false; if (d.cut === 15) { burst(d.h, [1, .9, .6], 8); G.dolls = G.dolls.filter(x => x !== d); } }
   /* брошенная кукла от удара разваливается на части, как игрушка; решает тот, кто бросил */
   function dieDoll(d, mine) { G.dolls = G.dolls.filter(x => x !== d); for (const k of [1, 2, 4, 8]) if (!(d.cut & k)) { const o = m3v(rY(d.by), anch(0, k)); addBit({ k: 0, look: d.look.slice(), q: k, p: add(d.h, o), v: [o[0] * 7 + rnd() * 2 - 1, 2.5 + rnd() * 2, o[2] * 7 + rnd() * 2 - 1], a: d.by }); } pop(d.h); snd.thump(d.h, 7); burst(d.h, [1, .9, .5], 16); if (mine) ev({ t: 'dd', id: d.id, p: d.h.map(rd) }); }
-  const dollHit = (d, v) => d.mine && (d.thr === 2 ? v > 1 : d.thr === 1 && v > 4.5);
+  const dollHit = (d, v) => d.mine && v > (d.thr === 2 ? 1 : 4.6);
+  const freeDoll = (d, h) => { d.v = add(P.vel, m3v(rY(P.yaw), h.v), G.form === 7 ? 2 : 1.2); d.thr = len(d.v) > 3.5 ? 2 : 0; d.rest = false; d.mine = true; ev(dollMsg(d)); }, roped = d => P.rp && P.rp.st === 2 && P.rp.x.d === d;
   function zoneTick(dt) {
     if (G.mode === 'hunt' && !G.form) { const s = inZone(); if (s !== P.sz) { P.sz = s; snd.tone(0, s ? 500 : 420, s ? 800 : 220, .2, .2, 'triangle'); P.hands.forEach(h => buzz(h, .5, 80)); say(s ? 'Безопасная зона:\nздесь ты бессмертный' : 'Ты за линией!\nЗдесь тебя могут схватить', 2); } }
     scTick(); const S = G.st, F = G.pf; bStand.on = !!S; if (S) { standSign(); bStand.o = add(S.p, m3v(rY(S.a), [0, 1.42, -.12])); bStand.x = m3v(rY(S.a), [2.66, 0, 0]); bStand.y = [0, .52, 0]; if (G.time > stT && !G.out) for (const h of P.hands) { if (!h.ok || h.item) continue; const l = m3v(rY(-S.a), sub(h.w, S.p)); if (Math.abs(l[1] - .82) > .24 || Math.abs(l[2]) > .17 + .04 * G.S) continue; const i = STAND.findIndex((k, i) => Math.abs(l[0] - stX(i)) < .15); if (i < 0) continue; stT = G.time + 1.5; buzz(h, .8, 80); pickMon(STAND[i], true); break; } }
     if (F && G.time > pfT) for (const h of P.hands) if (h.ok && len(sub(h.w, add(F.p, m3v(rY(F.a), [.82, .78, .15])))) < .11 + .05 * G.S) { pfT = G.time + .9; buzz(h, .8, 70); snd.chime(F.p, 3); const p = add(F.p, [0, .8, 0]); for (const d of G.dolls) if (len(sub(d.h, p)) < .7) { d.v = add(m3v(rY(F.a), [rnd() * 2 - 1, 2.6, 2.8]), [0, 0, 0]); d.rest = false; d.mine = true; ev(dollMsg(d)); } const d = addDoll(mkDoll(NET.id + '_' + (rnd() * 1e9 | 0), p, F.a + Math.PI, [rnd() * COLORS.length | 0, rnd() < .6 ? 0 : rnd() * SKINS.length | 0, rnd() * EYES.length | 0, rnd() < .5 ? 0 : rnd() * THINGS.length | 0])); burst(p, [.6, 1, .7], 14); ev({ t: 'doll', id: d.id, p: p.map(rd), y: rd(d.by), l: d.look, c: 0 }); break; }
-    for (const h of P.hands) { const r = h.dl; if (!r) continue; const d = r.d; if (!h.ok || !h.grip || !G.dolls.includes(d)) { h.dl = null; if (G.dolls.includes(d)) { d.v = add(P.vel, m3v(rY(P.yaw), h.v), 1.2); d.thr = len(d.v) > 5 ? 2 : 0; d.rest = false; d.mine = true; ev(dollMsg(d)); } continue; } d.h = sub(h.w, r.r); d.v = [0, 0, 0]; d.rest = false; d.mine = true; if ((d.nt = (d.nt || 0) - dt) <= 0) { d.nt = .1; ev(dollMsg(d)); } }
+    for (const h of P.hands) { const r = h.dl; if (!r) continue; const d = r.d; if (!h.ok || !h.grip || !G.dolls.includes(d)) { h.dl = null; if (G.dolls.includes(d)) { freeDoll(d, h); } continue; } d.h = sub(h.w, r.r); d.v = [0, 0, 0]; d.rest = false; d.mine = true; if ((d.nt = (d.nt || 0) - dt) <= 0) { d.nt = .1; ev(dollMsg(d)); } }
     for (const d of G.dolls.slice()) {
-      d.ht -= dt; if (P.hands.some(h => h.dl && h.dl.d === d)) continue; const body = add(d.h, [0, -.3, 0]);
-      if (d.ht <= 0 && !G.out) for (const h of P.hands) if (h.ok && !h.tr && !h.bit && !h.dl && len(h.v) > 2 && Math.min(len(sub(h.w, d.h)), len(sub(h.w, body))) < .32 + .06 * G.S) { d.ht = .35; const n = norm([d.h[0] - P.head[0], 0, d.h[2] - P.head[2]]), k = Math.min(9, 2.5 + len(h.v)); d.v = [n[0] * k, 2.6, n[2] * k]; d.thr = 1; d.rest = false; d.mine = true; buzz(h, 1, 90); snd.thump(body, 6); burst(body, [.9, .9, 1], 8); ev(dollMsg(d)); break; }
-      if (d.rest) continue; d.v[1] -= 9.8 * dt; const l = len(d.v); if (l > 13) d.v = mul(d.v, 13 / l); const g = add(body, d.v, dt), c = sweep(body, g, .2); let b = g; if (c) { b = c.p; const n = dot(d.v, c.n); if (dollHit(d, -n)) { dieDoll(d, true); continue; } d.v = add(d.v, c.n, -n * 1.3); if (n < -2) snd.thump(b, -n * .6); }
-      const fl = floorY(b[0], b[2]) + (F && Math.hypot(b[0] - F.p[0], b[2] - F.p[2]) < .5 ? .12 : 0) + (d.cut & 8 ? .1 : .35); if (b[1] < fl) { if (dollHit(d, d.thr === 2 ? -d.v[1] : 0)) { dieDoll(d, true); continue; } b[1] = fl; if (d.v[1] < -2) snd.thump(b, -d.v[1] * .6); d.v[1] = d.v[1] < -2 ? -d.v[1] * .3 : 0; const k = Math.exp(-7 * dt); d.v[0] *= k; d.v[2] *= k; if (len(d.v) < .15) { d.v = [0, 0, 0]; d.rest = true; d.thr = 0; } } d.h = add(b, [0, .3, 0]); if (d.h[1] < -5) { d.h = add(P.head, [0, 1, 0]); d.v = [0, 0, 0]; } if (d.rest && d.mine) { d.mine = false; ev(dollMsg(d)); }
+      d.ht -= dt; if (roped(d) || P.hands.some(h => h.dl && h.dl.d === d)) continue; const body = add(d.h, [0, -.3, 0]);
+      if (d.ht <= 0 && !G.out) for (const h of P.hands) if (h.ok && !h.tr && !h.bit && !h.dl && len(h.v) > 2 && Math.min(len(sub(h.w, d.h)), len(sub(h.w, body))) < .32 + .06 * G.S) { if (G.form === 7 || G.form === 5 && h.i) { buzz(h, 1, 150); dieDoll(d, true); break; } d.ht = .35; const n = norm([d.h[0] - P.head[0], 0, d.h[2] - P.head[2]]), k = Math.min(9, 2.5 + len(h.v)); d.v = [n[0] * k, 2.6, n[2] * k]; d.thr = len(h.v) > 3.5 ? 2 : 1; d.rest = false; d.mine = true; buzz(h, 1, 90); snd.thump(body, 6); burst(body, [.9, .9, 1], 8); ev(dollMsg(d)); break; }
+      if (d.rest || !G.dolls.includes(d)) continue; d.v[1] -= 9.8 * dt; const l = len(d.v); if (l > 13) d.v = mul(d.v, 13 / l); const g = add(body, d.v, dt), c = sweep(body, g, .2); let b = g; if (c) { b = c.p; const n = dot(d.v, c.n); if (dollHit(d, -n)) { dieDoll(d, true); continue; } d.v = add(d.v, c.n, -n); if (n < -2) snd.thump(b, -n * .6); }
+      const fl = floorY(b[0], b[2]) + (F && Math.hypot(b[0] - F.p[0], b[2] - F.p[2]) < .5 ? .12 : 0) + (d.cut & 8 ? .1 : .35); if (b[1] < fl) { if (dollHit(d, -d.v[1])) { dieDoll(d, true); continue; } b[1] = fl; if (d.v[1] < -2) snd.thump(b, -d.v[1] * .6); d.v[1] = Math.max(0, d.v[1]); const k = Math.exp(-7 * dt); d.v[0] *= k; d.v[2] *= k; if (len(d.v) < .15) { d.v = [0, 0, 0]; d.rest = true; d.thr = 0; } } d.h = add(b, [0, .3, 0]); if (d.h[1] < -5) { d.h = add(P.head, [0, 1, 0]); d.v = [0, 0, 0]; } if (d.rest && d.mine) { d.mine = false; ev(dollMsg(d)); }
     }
   }
   function dollEv(m) {
     const d = G.dolls.find(x => x.id === m.id);
     if (m.t === 'doll') { if (!d && typeof m.id === 'string' && m.id.length < 24) { addDoll(mkDoll(m.id, v3(m.p), nm(m.y, -99, 99), [COLORS, SKINS, EYES, THINGS].map((x, i) => nm(Array.isArray(m.l) ? m.l[i] : 0, 0, x.length - 1) | 0), nm(m.c, 0, 14) | 0)); burst(v3(m.p), [.6, 1, .7], 10); } }
-    else if (!d) return; else if (m.t === 'dm') { if (P.hands.some(h => h.dl && h.dl.d === d)) return; d.h = v3(m.p); d.v = v3(m.v); d.mine = false; d.rest = false; } else if (m.t === 'dd') { d.h = v3(m.p); P.hands.forEach(h => { if (h.dl && h.dl.d === d) h.dl = null; if (h.tr && h.tr.d === d) h.tr = null; }); dieDoll(d); } else if (m.t === 'dc' && PARTN[m.q]) { cutDoll(d, m.q); pop(d.h); }
+    else if (!d) return; else if (m.t === 'dm') { if (roped(d) || P.hands.some(h => h.dl && h.dl.d === d)) return; d.h = v3(m.p); d.v = v3(m.v); d.mine = false; d.rest = false; } else if (m.t === 'dd') { d.h = v3(m.p); P.hands.forEach(h => { if (h.dl && h.dl.d === d) h.dl = null; if (h.tr && h.tr.d === d) h.tr = null; }); dieDoll(d); } else if (m.t === 'dc' && PARTN[m.q]) { cutDoll(d, m.q); pop(d.h); }
   }
   function drawZone(t) {
     for (const [x, y, z, a, l = .25, w = .035] of G.zl) { const s = Math.sin(a), c = Math.cos(a), r = rY(a); put('box', [x, y, z], r, [l, .012, w], [.25, 1, .4], L.white, 1.6); put('box', [x + s * (.085 + w), y, z + c * (.085 + w)], r, [l > .5 ? l : l * .64, .012, w], [1, .2, .15], L.white, 1.5); }
@@ -427,7 +437,7 @@ precision highp float; uniform mat4 uVP; uniform vec4 uW; out vec3 P; void main(
     for (const h of P.hands) {
       if (h.bit && h.held) h.held = false; const press = h.grip && !h.tp; h.tp = h.grip; if (!h.ok) { h.tr = h.bit = null; continue; }
       if (h.bit) { const b = h.bit; b.t = 0; b.p = h.w.slice(); b.v = [0, 0, 0]; if (!h.grip) { b.v = add(P.vel, m3v(rY(P.yaw), h.v), 1.2); h.bit = null; ev({ t: 'bit', k: b.k, l: b.look, q: b.q, p: b.p.map(rd), v: b.v.map(rd) }); } continue; }
-      if (press && !h.item && !h.held && !h.dl && !(G.form && h.i) && !G.out) {
+      if (press && !h.item && !h.held && !h.dl && !(G.form && h.i && G.form !== 7 && G.form !== 9) && !G.out) {
         let bd = 9; const look = (x, k, base, yaw, s, cut) => { for (const q of [1, 2, 4, 8]) { if (cut & q || !k && !x.d && q & 6 && cut & 6) continue; const d = len(sub(h.w, add(base, m3v(rY(yaw), mul(anch(k, q), s))))) / (q === 2 || q === 4 ? .26 : .32) / (.7 * s + .3 * G.S); if (d < 1 && d < bd) { bd = d; h.tr = Object.assign({ k, q, s, r: sub(h.w, base) }, x); } } };
         for (const m of G.mons) if (BODY[m.k] && len(sub(m.p, h.w)) < 3) look({ m }, m.k, m.p, m.yaw, 1, m.cut || 0);
         for (const o of NET.pl.values()) if (o.th && !o.out && len(sub(o.h, h.w)) < 1.2 * o.S + .4) { const k = o.f ? BODY[o.f] ? o.f : 0 : 0; if (!k) look({ o }, 0, o.h, o.by, o.S, o.cut || 0); else look({ o }, k, add(o.h, [0, -ANCH[k][0] * .6 * o.S, 0]), o.by + Math.PI, .6 * o.S, o.cut || 0); }
@@ -713,22 +723,36 @@ h.cl = mix(h.cl || 0, h.grip || h.item ? 1 : h.held || h.a ? .1 : .32, .25); con
   /* ---------- превращение в монстра: курок на правой руке включает умение ---------- */
   const PAL = { 4: [[.42, .64, .36], [.27, .43, .27]], 5: [[.78, .76, .86], [.5, .49, .6]], 6: [[.72, .74, .84], [.4, .41, .5]], 7: [[.8, .33, .26], [.5, .2, .2]], 8: [[.17, .16, .22], [.09, .085, .13]], 9: [[.36, .26, .5], [.2, .14, .3]] };
   const hasMon = k => k === 9 || G.admin || !!G.own['m' + k], canForm = k => !k || G.admin || G.mode === 'hunt' && hasMon(k);
-  function setForm(k) { const h = P.hands[1]; if (k && h.item) { toss({ k: h.item, p: h.w.slice(), v: [0, 1, 0] }); h.item = null; } G.form = k; P.rp = null; P.dash = 0; h.a = null; h.held = false; h.cd = .1; if (k) { snd.growl(0, k); say(MON[k] + '!\n' + (k === 9 ? 'Лови руками' : k === 8 ? 'Левый стик — идти, правый вверх — прыжок\nКирка: сожми у стены и лезь' : 'Правый курок: ' + { 4: 'канат', 5: 'таран молотом', 6: 'бензопила', 7: 'таран', }[k]), 4); } }
+  function setForm(k) { const h = P.hands[1]; if (k && h.item) { toss({ k: h.item, p: h.w.slice(), v: [0, 1, 0] }); h.item = null; } G.form = k; P.rp = null; P.dash = 0; h.a = null; h.held = false; h.cd = .1; if (k) { snd.growl(0, k); say(MON[k] + '!\n' + (k === 9 ? 'Лови руками' : k === 8 ? 'Левый стик — идти, правый вверх — прыжок\nБей киркой в стену и лезь' : { 4: 'Правый курок: верёвка хватает\nДержи — и забирай', 5: 'Замахнись и бей молотом', 6: 'Правый курок: бензопила', 7: 'Суперсила! Бей кулаками.\nСожми обе кнопки — разорвёшь' }[k]), 4); } }
   const midOf = m => add(m.p, [0, m.k === 2 ? 0 : .6, 0]);
-  function aim(p, r) { let best = null, bd = r; for (const m of G.mons) { const d = len(sub(midOf(m), p)) - .3; if (d < bd) { bd = d; best = { m }; } } for (const o of NET.pl.values()) { const d = len(sub(o.h, p)) - .2 * o.S; if (d < bd) { bd = d; best = { o }; } } return best; }
-  function smash(x, d, f, st = 3) { if (P.hcd > 0) return; P.hcd = .35; const n = norm([d[0], 0, d[2]]); if (x.m) { hitMon(x.m, n, f, st); burst(midOf(x.m), [.9, .9, 1], 8); snd.thump(x.m.p, 6); } else shove(x.o, n, Math.min(f, 12)); buzz(P.hands[1], 1, 90); }
+  function aim(p, r) { let best = null, bd = r; for (const m of G.mons) { const d = len(sub(midOf(m), p)) - .3; if (d < bd) { bd = d; best = { m }; } } for (const o of NET.pl.values()) { const d = len(sub(o.h, p)) - .2 * o.S; if (d < bd) { bd = d; best = { o }; } } for (const o of G.dolls) { if (P.hands.some(h => h.dl && h.dl.d === o)) continue; const d = Math.min(len(sub(o.h, p)), len(sub(add(o.h, [0, -.3, 0]), p))) - .2; if (d < bd) { bd = d; best = { d: o }; } } return best; }
+  function smash(x, d, f, st = 3) { if (P.hcd > 0) return; P.hcd = .35; const n = norm([d[0], 0, d[2]]); if (x.d) dieDoll(x.d, true); else if (x.m) { hitMon(x.m, n, f, st); burst(midOf(x.m), [.9, .9, 1], 8); snd.thump(x.m.p, 6); } else shove(x.o, n, Math.min(f, 12)); buzz(P.hands[1], 1, 90); }
+  /* суперсила Бугая: сжал обе кнопки — цель разлетается на части; потом всё отрастает */
+  function ripUp(h) {
+    const S = G.S; let x = h.dl ? { d: h.dl.d } : h.tr ? h.tr.d ? { d: h.tr.d } : h.tr.m ? { m: h.tr.m } : { o: h.tr.o } : aim(h.w, .35 + .25 * S); if (!x) return false; h.tr = h.dl = null;
+    if (x.o && G.mode === 'hunt' && inZone(x.o.h)) { say('Он в безопасной зоне', 1.5); return true; }
+    const part1 = (k, look, q, p, yaw) => { const a = rnd() * 6.28, b = addBit({ k, look, q, p, v: [Math.sin(a) * 4, 3 + rnd() * 2, Math.cos(a) * 4], a: yaw }); ev({ t: 'bit', k, l: look, q, p: p.map(rd), v: b.v.map(rd) }); };
+    if (x.d) dieDoll(x.d, true);
+    else if (x.m) { const m = x.m; if (!BODY[m.k]) hitMon(m, norm(sub(midOf(m), P.head)), 18, 4); else for (const q of [1, 2, 4, 8]) if (!(m.cut & q)) { part1(m.k, [], q, add(m.p, m3v(rY(m.yaw), anch(m.k, q))), m.yaw); if (my(m)) cutMon(m, q); else { to(m.o, { t: 'tearm', id: m.id, p: q }); m.cut |= q; } } pop(midOf(m)); }
+    else { const o = x.o, k = o.f && BODY[o.f] ? o.f : 0, s = k ? .6 * o.S : o.S, b = k ? add(o.h, [0, -ANCH[k][0] * s, 0]) : o.h, yw = k ? o.by + Math.PI : o.by; for (const q of [1, 2, 8]) if (!(o.cut & q)) { part1(k, k ? [] : o.look.slice(), q, add(b, mul(m3v(rY(yw), anch(k, q)), s)), yw); to(o.id, { t: 'tear', p: q }); } pop(o.h); }
+    snd.growl(h.w, 7); snd.thump(h.w, 9); P.hands.forEach(a => buzz(a, 1, 220)); say('Суперсила!', 1.2); return true;
+  }
   function formStep(dt) {
     const h = P.hands[1], f = G.form; P.act = false; P.dcd = Math.max(0, (P.dcd || 0) - dt); P.hcd = Math.max(0, (P.hcd || 0) - dt); if (!f || !h.ok || G.dead > 0 || G.out || P.dis) { P.rp = null; P.dash = 0; return; }
     const on = !!h.trig, S = Math.max(1, G.S), R = m3m(rY(P.yaw), h.r), fw = m3v(R, [0, 0, -1]), loose = () => P.hands.forEach(a => { a.a = null; a.held = false; a.cd = .06; });
     if (f === 4) {
-      P.act = on; if (!on) { P.rp = null; return; } if (!P.rp) { P.rp = { p: h.w.slice(), d: norm(fw), st: 0 }; snd.tone(0, 300, 900, .2, .25, 'triangle'); buzz(h, .5, 40); } const r = P.rp;
+      P.act = on; if (!on) { const d = P.rp && P.rp.st === 2 && P.rp.x.d; P.rp = null; if (d && G.dolls.includes(d)) freeDoll(d, h); return; } if (!P.rp) { P.rp = { p: h.w.slice(), d: norm(fw), st: 0 }; snd.tone(0, 300, 900, .2, .25, 'triangle'); buzz(h, .5, 40); } const r = P.rp;
       if (r.st === 0) { const to = add(r.p, r.d, 22 * S * dt), c = sweep(r.p, to, .05), x = aim(to, .35 * S); r.p = c ? c.p : to; if (x) { r.st = 2; r.x = x; buzz(h, 1, 80); } else if (c) { r.st = 1; snd.thump(r.p, 3); buzz(h, .7, 60); } else if (len(sub(r.p, h.w)) > ROPE * S) r.st = 3; }
       else if (r.st === 1) { const d = sub(r.p, h.w), l = len(d); if (l > ROPE * S * 1.3) r.st = 3; else if (l > .6 * S) { loose(); P.vel = add(P.vel, d, 30 * dt / l); const v = len(P.vel), m = 9 * Math.sqrt(S); if (v > m) P.vel = mul(P.vel, m / v); } }
-      else if (r.st === 2) { const a = r.x.m, o = r.x.o; if (a ? !G.mons.includes(a) : !NET.pl.has(o.id)) { r.st = 3; return; } r.p = a ? midOf(a) : add(o.h, [0, -.25 * o.S, 0]); const d = sub(h.w, r.p), l = len(d); if (l > ROPE * S * 1.3) r.st = 3; else if (l > 1.2 * S && (r.cd = (r.cd || 0) - dt) <= 0) { r.cd = .15; if (a) hitMon(a, norm([d[0], 0, d[2]]), 5, .4, true); else to(o.id, { t: 'pull', d: mul(d, 1 / l) }); } }
-    } else if (f === 5 || f === 7) {
-      if (on && !P.ld && !(P.dash > 0) && P.dcd <= 0) { const d = m3v(P.hm, [0, 0, -1]); P.dd = norm([d[0], 0, d[2]]); P.dash = f === 7 ? 1.1 : .8; snd.growl(0, f); } P.ld = on;
-      if (P.dash > 0) { P.dash -= dt; P.act = true; loose(); const v = (f === 7 ? 9.5 : 8) * Math.sqrt(S); P.vel = [P.dd[0] * v, Math.max(P.vel[1], -1), P.dd[2] * v]; const x = aim(add(P.head, P.dd, .5 * S), .6 * S); if (x) smash(x, P.dd, f === 7 ? 18 : 15); if (!on) P.dash = 0; if (P.dash <= 0) P.dcd = 1.2; }
-    } else if (f === 6) {
+      else if (r.st === 2) { const a = r.x.m, o = r.x.o, e = r.x.d, hp = add(h.w, fw, .38 * S);
+        if (e) { if (!G.dolls.includes(e) || P.hands.some(z => z.dl && z.dl.d === e)) { r.st = 3; return; } const g = sub(add(hp, [0, .2, 0]), e.h), l = len(g), v = 10 * S * dt; e.h = l > v ? add(e.h, g, v / l) : add(e.h, g); e.v = [0, 0, 0]; e.rest = false; e.mine = true; r.p = add(e.h, [0, -.25, 0]); if ((e.nt = (e.nt || 0) - dt) <= 0) { e.nt = .1; ev(dollMsg(e)); } return; }
+        if (a && my(a) && G.mons.includes(a)) { const g = sub(add(hp, [0, -.6, 0]), a.p), l = len(g), v = 9 * S * dt; a.p = l > v ? add(a.p, g, v / l) : add(a.p, g); a.v = [0, 0, 0]; a.stun = Math.max(a.stun, .6); r.p = midOf(a); return; }
+        if (a ? !G.mons.includes(a) : !NET.pl.has(o.id)) { r.st = 3; return; } r.p = a ? midOf(a) : add(o.h, [0, -.25 * o.S, 0]); const d = sub(h.w, r.p), l = len(d); if (l > ROPE * S * 1.3) r.st = 3; else if (l > S && (r.cd = (r.cd || 0) - dt) <= 0) { r.cd = .15; if (a) hitMon(a, norm([d[0], 0, d[2]]), 5, .4, true); else to(o.id, { t: 'pull', d: mul(d, 1 / l) }); } }
+    } else if (f === 5) {
+      /* молот: бьёшь сам, замахом руки */
+      if (len(h.v) > 1.6) { const x = aim(add(h.w, fw, .08 * G.S), .26 * S); if (x) smash(x, m3v(rY(P.yaw), h.v), 17, 4); }
+    } else if (f === 7) {
+      for (const a of P.hands) { if (!a.ok) continue; const sq = a.grip && a.trig; if (!sq) a.rip = false; else if (!a.rip) a.rip = ripUp(a); if (!a.rip && !a.dl && !a.tr && !a.bit && len(a.v) > 2.4) { const x = aim(a.w, .2 * S); if (x) smash(x, m3v(rY(P.yaw), a.v), 18, 4); } }    } else if (f === 6) {
       P.act = on; if (!on) return; P.nz = (P.nz || 0) - dt; if (P.nz <= 0) { P.nz = .12; snd.tone(0, 115 + rnd() * 30, 95, .15, .12, 'sawtooth'); buzz(h, .25, 40); } for (const l of [.2, .45]) { const x = aim(add(h.w, fw, l * G.S), .2 * S); if (x) smash(x, fw, 10); }
     }
   }

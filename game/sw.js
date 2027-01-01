@@ -1,5 +1,5 @@
 /* Игра сохраняется в шлеме: сначала пробуем свежую версию, без связи берём сохранённую. */
-const V = 'mohnolapy-14';
+const V = 'mohnolapy-15';
 const FILES = ['./', 'index.html', 'world.js', 'config.js', 'game.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('mohnolapy-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));

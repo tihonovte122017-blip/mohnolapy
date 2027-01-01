@@ -209,8 +209,8 @@ const MH = window.MH = {};
     machBox(MACH[0]);
     const { x: X, y: Y, z: Z } = LOBBY, R = 6, HT = 4.8, at = (a, r, y) => [X + Math.sin(a) * r, Y + y, Z + Math.cos(a) * r];
     solid.box([X, Y - .5, Z], [8, .5, 8]); solid.box([X, Y + HT + .5, Z], [8, .5, 8]);
-    for (let i = 0; i < 12; i++) solid.box(at(i * .5236, R + .5, HT / 2), [1.9, HT / 2 + .3, .5], i * .5236);
-    for (let i = 0; i < 44; i++) { const a = i / 44 * 6.2832, r = .47 + .06 * hash(i, 4); for (let k = 0; k < 5; k++) tube(at(a, R + .22, k * HT / 5 - .02), at(a, R + .22, (k + 1) * HT / 5 + .02), r, r, L.bark, 8, { ghost: true, v0: i * .37 + k * HT / 5 * .4 }); }
+    for (let i = 0; i < 12; i++) if (i !== 9) solid.box(at(i * .5236, R + .5, HT / 2), [1.9, HT / 2 + .3, .5], i * .5236); solid.box([X - R - .5, Y + 3.95, Z], [.5, 1.05, 1.9]); buildCave(); /* на западе проём в пещеру */
+    for (let i = 0; i < 44; i++) { const a = i / 44 * 6.2832, r = .47 + .06 * hash(i, 4); for (let k = Math.abs(a - 4.712) < .26 ? 3 : 0; k < 5; k++) tube(at(a, R + .22, k * HT / 5 - .02), at(a, R + .22, (k + 1) * HT / 5 + .02), r, r, L.bark, 8, { ghost: true, v0: i * .37 + k * HT / 5 * .4 }); }
     for (let j = -7; j < 7; j++) for (let i = -7; i < 7; i++) { if (Math.hypot(i + .5, j + .5) > 7.2) continue; const x = X + i, z = Z + j, q4 = y => [[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]]; quad(...q4(Y), [0, 1, 0], [x * .5, z * .5, x * .5 + .5, z * .5 + .5], L.plank); quad(...q4(Y + HT), [0, -1, 0], [x * .4, z * .4, x * .4 + .4, z * .4 + .4], L.bark); }
     for (let i = 0; i < 6; i++) { const a = i * .5236; tube(at(a, 6, HT - .2), at(a + Math.PI, 6, HT - .2), .15, .15, L.plank, 7); }
     box([X, Y + .12, Z], [.8, .12, .8], .4, L.plank); blob([X, Y + .3, Z], [.35, .16, .35], L.moss, .2, 2); { const c = [X, Y + HT - 1.1, Z]; tube([X, Y + HT - .3, Z], [X, Y + HT - .85, Z], .03, .03, L.bark, 5, { ghost: true }); box(c, [.28, .26, .28], .4, L.crystal, { e: 1.1, ghost: true }); LAMPS.push([c[0], c[1] - .3, c[2], 8]); }
@@ -218,13 +218,22 @@ const MH = window.MH = {};
     for (let i = 0; i < 6; i++) { const a = -1.15 + i * .42; box(at(a, 5.25, .75 + i * .55), [.75, .07, .5], a, L.plank); if (i % 2) { const p = at(a, 5.5, .75 + i * .55 + .2); box(p, [.09, .13, .09], a, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([p[0] - Math.sin(a) * .4, p[1] + .1, p[2] - Math.cos(a) * .4, 4]); } }
     { const p = at(.1, 4.4, 0); tube([p[0], Y, p[2]], [p[0], Y + .6, p[2]], .2, .14, L.bone, 8); blob([p[0], Y + .6, p[2]], [.7, .34, .7], L.crystal, .1, 2, { e: .5 }); solid.cap([p[0], Y + .4, p[2]], [p[0], Y + .41, p[2]], .52, BOUNCE); LAMPS.push([p[0], Y + .5, p[2], 2.2, 1]); }
   }
+  /* ---------- пещера за лобби: через монстров к шахте ---------- */
+  const CAVE = { x: 60, z: 37.5, c: 3, h: 4, open: [], door: 92, mine: [63.6, 10, 48] };
+  function buildCave() {
+    const at = hall(CAVE, ['###########', '##...##..##', '#..#.....##', '#.....#.....', '#..#.....##', '##...##..##', '###########'], L.dirt, L.rock, L.rock, [.4, 1.3]), Y = 10, [mx, , mz] = CAVE.mine;
+    for (const s of [-1, 1]) box([mx - .2, Y + 1.3, mz + s * 1.15], [.16, 1.3, .16], 0, L.plank); box([mx - .2, Y + 2.72, mz], [.2, .16, 1.45], 0, L.plank); LAMPS.push([mx + .7, Y + 2.2, mz, 6]);
+    for (let k = 0; k < 16; k++) box([mx + .5 + k * .67, Y + .05, mz], [.09, .04, .62], 0, L.plank, { ghost: true }); for (const s of [.42, -.42]) box([mx + 5.5, Y + .13, mz + s], [5.3, .04, .035], 0, L.rock, { ghost: true });
+    for (const [i, j] of [[9.6, 3], [7.5, 2], [7.5, 4], [4, 3], [3, 1], [3, 5], [1, 2], [1, 4]]) { const p = at(i, j, CAVE.h - .3); box(p, [.13, .16, .13], .4, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([p[0], p[1] - .2, p[2], 5, j % 2 ? 0 : 1]); }
+    for (const [i, j, r] of [[2.3, 1.2, .35], [8.3, 4.8, .4], [5.3, 1.9, .3], [1.3, 4.2, .3]]) { const p = at(i, j, r * .5); blob(p, [r, r, r], L.rock, .25, 2); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .95); }
+  }
   /* ---------- карты-помещения: сетка клеток ---------- */
   const MAPS = {
-    island: { name: 'Остров' }, mine: { name: 'Шахта', open: MINE.open, start: MINE.start, amb: [0, 0, 0] }, lobby: { name: 'Лобби', amb: [.03, .025, .02] },
+    island: { name: 'Остров' }, mine: { name: 'Шахта', open: MINE.open, start: MINE.start, amb: [0, 0, 0] }, lobby: { name: 'Лобби', open: CAVE.open, amb: [.03, .025, .02] },
     school: { name: 'Школа', x: 140, z: -24, c: 3, h: 3.6, open: [], start: [160, 11, -6], amb: [.34, .36, .38] },
     back: { name: 'Бэкрумс', x: 140, z: 30, c: 3, h: 3, open: [], start: [162, 11, 52], amb: [.30, .27, .15] },
     castle: { name: 'Замок', x: 200, z: -40, c: 3, h: 9, open: [], start: [224, 11, -8], amb: [.07, .08, .15] },
-    water: { name: 'Вода', x: 200, z: 20, w: 14, l: 160, h: 8, lvl: 10.4, top: 10.75, start: [207, 11.4, 22], amb: [.16, .30, .34] }
+    water: { name: 'Вода', x: 200, z: 20, w: 30, l: 300, h: 8, lvl: 10.4, top: 10.75, start: [215, 11.4, 22], amb: [.16, .30, .34] }
   };
   /* зал: за чертой z = line опасно, перед ней — сцены с монстрами */
   MAPS.hall = { name: 'Зал', x: 260, z: -20, c: 3, h: 9, open: [], high: [], line: -2, start: [278, 11, -6], scenes: [-3, -2, -1, 0, 1, 2, 3].map(i => [278 + i * 4.1, 10.3, -15.1]), amb: [.30, .31, .36] };
@@ -266,11 +275,11 @@ const MH = window.MH = {};
     for (const [i, j] of [[1.5, 1], [13.5, 1], [1.5, 12], [13.5, 12], [1, 6.5], [14, 6.5]]) { const p = at(i, j); for (const [a, b, y] of [[0, 0, 0], [.8, .2, 0], [.35, .1, .7]]) box([p[0] + a, 10.35 + y, p[2] + b], [.34, .34, .34], a * 2, L.plank); LAMPS.push([p[0], 12, p[2] + 1, 4]); box([p[0], 12.2, p[2] + 1], [.08, .12, .08], .4, L.crystal, { e: 1.2, ghost: true }); tube([p[0], 19, p[2] + 1], [p[0], 12.3, p[2] + 1], .02, .02, L.bark, 4, { ghost: true }); }
   }
   function buildWater() {
-    const { x: X, z: Z, w: W, l: N, h: HT } = MAPS.water, Y = 10, H2 = N / 2; for (let j = 0; j < H2; j++) for (let i = 0; i < 7; i++) { const x = X + i * 2, z = Z + j * 2, q4 = y => [[x, y, z], [x + 2, y, z], [x + 2, y, z + 2], [x, y, z + 2]], uv = [x * .3, z * .3, x * .3 + .6, z * .3 + .6]; quad(...q4(Y), [0, 1, 0], uv, L.pool); quad(...q4(Y + HT), [0, -1, 0], uv, L.panel); }
-    const wall = (o, u, n, m) => { for (let a = 0; a < m; a++) for (let b = 0; b < 4; b++) { const P = (i, j) => [o[0] + u[0] * i, Y + j * 2, o[2] + u[2] * i]; quad(P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), n, [a * .6, b * .6, a * .6 + .6, b * .6 + .6], L.pool); } }; wall([X, 0, Z], [0, 0, 2], [1, 0, 0], H2); wall([X + W, 0, Z], [0, 0, 2], [-1, 0, 0], H2); wall([X, 0, Z], [2, 0, 0], [0, 0, 1], 7); wall([X, 0, Z + N], [2, 0, 0], [0, 0, -1], 7);
-    for (const [c, h] of [[[X + 7, Y - .5, Z + H2], [8, .5, H2 + 1]], [[X + 7, Y + HT + .5, Z + H2], [8, .5, H2 + 1]], [[X - .5, Y + 4, Z + H2], [.5, 5, H2 + 1]], [[X + W + .5, Y + 4, Z + H2], [.5, 5, H2 + 1]], [[X + 7, Y + 4, Z - .5], [8, 5, .5]], [[X + 7, Y + 4, Z + N + .5], [8, 5, .5]]]) solid.box(c, h, 0, c[1] > Y ? SLICK : 0); /* за скользкие стены бассейна не ухватиться */
-    for (const z of [2, N - 2]) { box([X + 7, Y + .375, Z + z], [7, .375, 2], 0, L.brick); for (const s of [1.5, 12.5]) { box([X + s, Y + 1.9, Z + z], [.1, .16, .1], .4, L.crystal, { e: 1.3, ghost: true }); tube([X + s, Y + .7, Z + z], [X + s, Y + 1.75, Z + z], .06, .05, L.bark, 6); LAMPS.push([X + s, Y + 2, Z + z, 6]); } }
-    { const z = Z + N - .6; for (const s of [-1, 1]) box([X + 7 + s * 1.1, Y + 1.9, z], [.18, 1.2, .2], 0, L.brick); box([X + 7, Y + 3.25, z], [1.45, .18, .25], 0, L.brick); } for (let j = 0; j * 8 < N - 8; j++) for (const s of [-1, 1]) { const p = [X + 7 + s * 6.9, Y + 4.2, Z + 6 + j * 8]; box(p, [.06, .5, .9], 0, L.crystal, { e: .7, ghost: true }); LAMPS.push([p[0] - s * .6, p[1], p[2], 5, 1]); }
+    const { x: X, z: Z, w: W, l: N, h: HT } = MAPS.water, Y = 10, H2 = N / 2, W2 = W / 2, C = X + W2; for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) { const x = X + i * 2, z = Z + j * 2, q4 = y => [[x, y, z], [x + 2, y, z], [x + 2, y, z + 2], [x, y, z + 2]], uv = [x * .3, z * .3, x * .3 + .6, z * .3 + .6]; quad(...q4(Y), [0, 1, 0], uv, L.pool); quad(...q4(Y + HT), [0, -1, 0], uv, L.panel); }
+    const wall = (o, u, n, m) => { for (let a = 0; a < m; a++) for (let b = 0; b < 4; b++) { const P = (i, j) => [o[0] + u[0] * i, Y + j * 2, o[2] + u[2] * i]; quad(P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), n, [a * .6, b * .6, a * .6 + .6, b * .6 + .6], L.pool); } }; wall([X, 0, Z], [0, 0, 2], [1, 0, 0], H2); wall([X + W, 0, Z], [0, 0, 2], [-1, 0, 0], H2); wall([X, 0, Z], [2, 0, 0], [0, 0, 1], W2); wall([X, 0, Z + N], [2, 0, 0], [0, 0, -1], W2);
+    for (const [c, h] of [[[C, Y - .5, Z + H2], [W2 + 1, .5, H2 + 1]], [[C, Y + HT + .5, Z + H2], [W2 + 1, .5, H2 + 1]], [[X - .5, Y + 4, Z + H2], [.5, 5, H2 + 1]], [[X + W + .5, Y + 4, Z + H2], [.5, 5, H2 + 1]], [[C, Y + 4, Z - .5], [W2 + 1, 5, .5]], [[C, Y + 4, Z + N + .5], [W2 + 1, 5, .5]]]) solid.box(c, h, 0, c[1] > Y ? SLICK : 0); /* за скользкие стены бассейна не ухватиться */
+    for (const z of [2, N - 2]) { box([C, Y + .375, Z + z], [W2, .375, 2], 0, L.brick); for (const s of [1.5, W2 - 4, W2 + 4, W - 1.5]) { box([X + s, Y + 1.9, Z + z], [.1, .16, .1], .4, L.crystal, { e: 1.3, ghost: true }); tube([X + s, Y + .7, Z + z], [X + s, Y + 1.75, Z + z], .06, .05, L.bark, 6); LAMPS.push([X + s, Y + 2, Z + z, 6]); } }
+    { const z = Z + N - .6; for (const s of [-1, 1]) box([C + s * 1.1, Y + 1.9, z], [.18, 1.2, .2], 0, L.brick); box([C, Y + 3.25, z], [1.45, .18, .25], 0, L.brick); } for (let j = 0; j * 8 < N - 8; j++) for (const s of [-1, 1]) { const p = [C + s * (W2 - .1), Y + 4.2, Z + 6 + j * 8]; box(p, [.06, .5, .9], 0, L.crystal, { e: .7, ghost: true }); LAMPS.push([p[0] - s * .6, p[1], p[2], 5, 1]); }
   }
   function buildHall() {
     const M = MAPS.hall, s = '#,,,,,,,,,,#', d = '#..........#', e = '############', at = hall(M, [e, s, s, s, s, s, d, d, d, d, d, d, d, e], L.tile, L.panel, L.brick, [.4, 4]), Y = 10;
@@ -306,5 +315,5 @@ const MH = window.MH = {};
     }
     return { data: v, count: n };
   }
-  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, MACH, MAPS, LAYERS, dyn, MINE, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, SLICK, ico });
+  Object.assign(MH, { clamp, mix, sstep, rnd: Math.random, noise, fbm, L, TS, makeTextures, ground, query, q, visible, build, CAMP, SPOTS, PLAT, LOBBY, CAVE, MACH, MAPS, LAYERS, dyn, MINE, ORES, MOUNT, TEMPLE, LAMPS, MOON, BOUNCE, SLICK, ico });
 })();

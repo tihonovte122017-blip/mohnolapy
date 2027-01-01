@@ -12,4 +12,4 @@ COPY package.json server.js ./
 COPY game ./game
 USER 1000
 EXPOSE 8080
-CMD ["node", "server.js"]
+CMD ["node", "--max-old-space-size=48", "server.js"]

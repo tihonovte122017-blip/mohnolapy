@@ -276,7 +276,7 @@ const MH = window.MH = {};
     water: { name: 'Вода', x: 200, z: 20, w: 56, l: 300, h: 8, lvl: 10.4, top: 10.75, start: [228, 11.4, 22], amb: [.16, .30, .34] }
   };
   /* зал: за чертой z = line опасно, перед ней — сцены с монстрами */
-  MAPS.hall = { name: 'Зал', x: 260, z: -20, c: 3, h: 9, open: [], high: [], line: -2, start: [278, 11, -6], scenes: [-3, -2, -1, 0, 1, 2, 3].map(i => [278 + i * 4.1, 10.3, -15.1]), amb: [.30, .31, .36] };
+  MAPS.hall = { name: 'Зал', x: 260, z: -20, c: 3, h: 9, open: [], high: [], line: -2, start: [278, 11, -6], scenes: [-3.5, -2.5, -1.5, -.5, .5, 1.5, 2.5, 3.5].map(i => [278 + i * 3.72, 10.3, -15.1]), amb: [.30, .31, .36] };
   function hall(M, map, fl, ce, wa, vs) {
     const Y = 10, { x: X, z: Z, c: C, h: HT } = M, w = map[0].length, n = map.length, op = (i, j) => map[j] && map[j][i] && map[j][i] !== '#', S = 2;
     const face = (o, u, v, nn, l, k, kv) => { const nv = HT > 5 && kv ? 4 : S; for (let a = 0; a < S; a++) for (let b = 0; b < nv; b++) { const P = (i, j) => [0, 1, 2].map(q => o[q] + u[q] * i / S + v[q] * j / nv), U = i => (o[0] + o[2]) * k + C * k * i / S; if (kv) quad(P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), nn, [U(a), kv * b / nv, U(a + 1), kv * (b + 1) / nv], l); else { const p = P(a, b), r = P(a + 1, b + 1); quad(p, P(a + 1, b), r, P(a, b + 1), nn, [p[0] * k, p[2] * k, r[0] * k, r[2] * k], l); } } };

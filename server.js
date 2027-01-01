@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
-const ROOM = /^([0-4]|d[0-9]{4})-((?:lobby|hunt|rand|water|walk|race)-(?:lobby|island|mine|school|back|castle|water))$/;
+const ROOM = /^([0-4]|d[0-9]{4})-((?:lobby|hunt|rand|water|walk|race)-(?:lobby|island|mine|school|back|castle|hall|water))$/;
 /* drop: устаревшее положение или голос можно пропустить, если связь не успевает */
 function send(c, s, drop) { const q = c.ws.bufferedAmount; if (drop && q > 20000) return; if (q > 5e5) return c.ws.terminate(); if (c.ws.readyState === 1) c.ws.send(s); }
 const others = (r, me, s, drop) => { for (const x of r) if (x !== me) send(x, s, drop); };

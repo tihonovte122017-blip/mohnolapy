@@ -178,7 +178,7 @@ const MH = window.MH = {};
     for (let i = 0, k = 0; i < 300 && k < 26; i++) { const x = (rnd() - .5) * 84, z = (rnd() - .5) * 84; if (!free(x, z, -2)) continue; const t = rock(x, z, .6 + rnd() * 1.1, rnd() < .6 ? L.moss : L.rock); if (k % 8 === 0) SPOTS.push([x, t + .6, z]); k++; }
     for (let i = 0, k = 0; i < 300 && k < 20; i++) { const x = (rnd() - .5) * 80, z = (rnd() - .5) * 80; if (!free(x, z, -2.2)) continue; mushroom(x, z, .8 + rnd() * .9); k++; }
     for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 46, x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z); if (y < 1.2 || gny < .84 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 4.5 || Math.hypot(x - TEMPLE[0], z - TEMPLE[1]) < 7.5) continue; const s = .25 + rnd() * .3, b = rnd() * 3.14; for (const e of [0, 1.57]) { const c = Math.cos(b + e) * s, d = Math.sin(b + e) * s; quad([x - c, y - .03, z - d], [x + c, y - .03, z + d], [x + c, y + s * 1.3, z + d], [x - c, y + s * 1.3, z - d], [0, 1, 0], [0, 1, 1, 0.02], L.blades, { ao: .85 }); } }
-    const cut = {}, sec = (k, fn) => { const a = out.length / F; fn(); cut[k] = [a, out.length / F - a]; }; cut.island = [0, out.length / F]; sec('mine', buildMine); sec('lobby', buildLobby); sec('school', buildSchool); sec('back', buildBack); sec('castle', buildCastle); sec('water', buildWater);
+    const cut = {}, sec = (k, fn) => { const a = out.length / F; fn(); cut[k] = [a, out.length / F - a]; }; cut.island = [0, out.length / F]; sec('mine', buildMine); sec('lobby', buildLobby); sec('school', buildSchool); sec('back', buildBack); sec('castle', buildCastle); sec('water', buildWater); sec('hall', buildHall);
     const r = bake(); r.cut = cut; return r;
   }
   /* ---------- шахта: отдельное подземелье в стороне от острова ---------- */
@@ -226,6 +226,8 @@ const MH = window.MH = {};
     castle: { name: 'Замок', x: 200, z: -40, c: 3, h: 9, open: [], start: [224, 11, -8], amb: [.07, .08, .15] },
     water: { name: 'Вода', x: 200, z: 20, w: 14, l: 44, h: 8, lvl: 10.4, top: 10.75, start: [207, 11.4, 22], amb: [.16, .30, .34] }
   };
+  /* зал: за чертой z = line опасно, перед ней — сцены с монстрами */
+  MAPS.hall = { name: 'Зал', x: 260, z: -20, c: 3, h: 9, open: [], high: [], line: -2, start: [278, 11, -6], scenes: [-3, -2, -1, 0, 1, 2, 3].map(i => [278 + i * 4.1, 10.3, -15.1]), amb: [.30, .31, .36] };
   function hall(M, map, fl, ce, wa, vs) {
     const Y = 10, { x: X, z: Z, c: C, h: HT } = M, w = map[0].length, n = map.length, op = (i, j) => map[j] && map[j][i] && map[j][i] !== '#', S = 2;
     const face = (o, u, v, nn, l, k, kv) => { const nv = HT > 5 && kv ? 4 : S; for (let a = 0; a < S; a++) for (let b = 0; b < nv; b++) { const P = (i, j) => [0, 1, 2].map(q => o[q] + u[q] * i / S + v[q] * j / nv), U = i => (o[0] + o[2]) * k + C * k * i / S; if (kv) quad(P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), nn, [U(a), kv * b / nv, U(a + 1), kv * (b + 1) / nv], l); else { const p = P(a, b), r = P(a + 1, b + 1); quad(p, P(a + 1, b), r, P(a, b + 1), nn, [p[0] * k, p[2] * k, r[0] * k, r[2] * k], l); } } };
@@ -269,6 +271,23 @@ const MH = window.MH = {};
     for (const [c, h] of [[[X + 7, Y - .5, Z + 22], [8, .5, 23]], [[X + 7, Y + HT + .5, Z + 22], [8, .5, 23]], [[X - .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + W + .5, Y + 4, Z + 22], [.5, 5, 23]], [[X + 7, Y + 4, Z - .5], [8, 5, .5]], [[X + 7, Y + 4, Z + N + .5], [8, 5, .5]]]) solid.box(c, h);
     for (const z of [2, N - 2]) { box([X + 7, Y + .375, Z + z], [7, .375, 2], 0, L.brick); for (const s of [1.5, 12.5]) { box([X + s, Y + 1.9, Z + z], [.1, .16, .1], .4, L.crystal, { e: 1.3, ghost: true }); tube([X + s, Y + .7, Z + z], [X + s, Y + 1.75, Z + z], .06, .05, L.bark, 6); LAMPS.push([X + s, Y + 2, Z + z, 6]); } }
     { const z = Z + N - .6; for (const s of [-1, 1]) box([X + 7 + s * 1.1, Y + 1.9, z], [.18, 1.2, .2], 0, L.brick); box([X + 7, Y + 3.25, z], [1.45, .18, .25], 0, L.brick); } for (let j = 0; j < 5; j++) for (const s of [-1, 1]) { const p = [X + 7 + s * 6.9, Y + 4.2, Z + 6 + j * 8]; box(p, [.06, .5, .9], 0, L.crystal, { e: .7, ghost: true }); LAMPS.push([p[0] - s * .6, p[1], p[2], 5, 1]); }
+  }
+  function buildHall() {
+    const M = MAPS.hall, s = '#,,,,,,,,,,#', d = '#..........#', e = '############', at = hall(M, [e, s, s, s, s, s, d, d, d, d, d, d, d, e], L.tile, L.panel, L.brick, [.4, 4]), Y = 10;
+    for (const i of [1.5, 5.5, 9.5]) for (const j of [3.5, 7, 10.5]) tubeLight(at(i, j, M.h - .06), j !== 7, 8);
+    /* сцены */
+    for (const [x, y, z] of M.scenes) { box([x, Y + .15, z], [1.75, .15, 1.6], 0, L.plank); box([x, Y + .15, z + 1.63], [1.75, .06, .03], 0, L.crystal, { e: 1.1, ghost: true }); box([x, Y + .36, z + 2.3], [.07, .36, .07], 0, L.bark); box([x, Y + .74, z + 2.3], [.2, .03, .2], 0, L.white, { ghost: true }); for (const k of [-1, 1]) LAMPS.push([x + k, Y + 3.4, z + 2.2, 5]); }
+    for (let i = 0; i < 8; i++) { const x = 278 + (i - 3.5) * 4.1; box([x, Y + 2.6, -16.6], [.16, 2.6, .35], 0, L.bark); }
+    /* опасная половина: ящики, контейнеры, столбы, помост и перекладины */
+    const cr = (x, z, r, y = 0, w = 0) => { box([x, Y + y + r, z], [r, r, r], w, L.plank, { s: .8 }); return Y + y + 2 * r; };
+    for (const [x, z] of [[271, 3.5], [285, 3.5], [271, 12], [285, 12]]) { box([x, Y + 4.5, z], [.55, 4.5, .55], 0, L.brick); box([x, Y + .2, z], [.8, .2, .8], 0, L.brick); }
+    for (const [x, z, w, k] of [[266.5, 7.5, .1, 1], [289.5, 8.5, -.12, 1], [278, 8, 1.57, 2]]) for (let i = 0; i < k; i++) { box([x, Y + 1.2 + i * 2.4, z], [1.2 - i * .15, 1.2, 2.7 - i * .5], w, L.locker, { s: .4 }); M.high.push([x, Y + 2.4 * k + .5, z]); }
+    for (const [x, z] of [[266, 1.5], [290, 1.5], [275, 4.5], [281.5, 4.5], [274.5, 12.5], [281.5, 12.5]]) { cr(x, z, .6, 0, .2); cr(x + 1.3, z + .1, .6, 0, -.1); const h = cr(x + .6, z, .5, 1.2, .5); M.high.push([x + .6, h + .5, z]); }
+    for (const [x, z] of [[269, 4.5], [287, 5.5], [278, 2], [272.5, 8], [283.5, 8.5]]) cr(x, z, .4, 0, x);
+    { const y = Y + 3.4; box([278, y, 17.6], [13, .12, 1.4], 0, L.plank); for (let i = 0; i < 6; i++) box([265.5 + i * 5, Y + 1.65, 16.5], [.14, 1.65, .14], 0, L.bark); tube([265, y + 1, 16.3], [275.5, y + 1, 16.3], .06, .06, L.bark, 6); tube([280.5, y + 1, 16.3], [291, y + 1, 16.3], .06, .06, L.bark, 6); for (let i = 0; i < 6; i++) box([265 + 5 * i, y + .5, 16.3], [.06, .5, .06], 0, L.bark); for (let i = 0; i < 7; i++) box([278, Y + .2 + i * .48, 12.9 + i * .48], [1.3, .2, .3], 0, L.plank); M.high.push([267, y + .6, 17.6], [289, y + .6, 17.6]); }
+    for (const x of [271, 285]) for (let i = 0; i < 5; i++) tube([x, Y + 1.6 + i * .8, 3.9], [x, Y + 1.6 + i * .8, 11.6], .06, .06, L.bark, 6);
+    for (const p of [[267, 13.2, 8], [289, 13.2, 8], [278, 15.8, 3], [278, 14.5, 15.5]]) LAMPS.push([...p, 5]);
+    M.open = M.open.filter(p => [0, 1, 2, 3].every(i => query(p[0] + (i & 1 ? .4 : -.4), Y + .8, p[2] + (i & 2 ? .4 : -.4)).d > .3));
   }
   const MOON = (() => { const v = [.42, .78, .46], l = Math.hypot(...v); return v.map(x => x / l); })();
   function bake() {

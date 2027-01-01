@@ -7,4 +7,4 @@ resources:
 images:
   - name: app
     newName: ghcr.io/tihonovte122017-blip/mohnolapy
-    newTag: "b9e124e"
+    newTag: "5963c7b"

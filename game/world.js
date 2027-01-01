@@ -182,13 +182,15 @@ const MH = window.MH = {};
     const r = bake(); r.cut = cut; return r;
   }
   /* ---------- шахта: отдельное подземелье в стороне от острова ---------- */
-  const MINE = { x: 82, y: 10, z: -18, c: 4, h: 3.5, start: [84, 11, -16], open: [] }, ORES = [];
+  const MINE = { x: 82, y: 10, z: -18, c: 4, h: 3.5, start: [84, 11, -16], open: [], lake: [116, 10, 16], lr: 1.3 }, ORES = [];
   const MAP = ['..##.....', '#.##.###.', '#....#...', '###.##.##', '....#....', '.##...##.', '.#..#.#..', '.#.##...#', '...#..#..'];
   function buildMine() {
+    /* озеро в дальнем углу: берег из камней, воду рисует игра */
+    for (let i = 0; i < 14; i++) { const a = i * .4488, r = .17 + .06 * hash(i, 5), p = [MINE.lake[0] + Math.cos(a) * 1.42, MINE.y + .06, MINE.lake[2] + Math.sin(a) * 1.42]; blob(p, [r, r, r], L.moss, .25, 1); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .9); }
     machBox(MACH[1]);
     const { x: X, y: Y, z: Z, c: C, h: HT } = MINE, op = (i, j) => MAP[j] && MAP[j][i] === '.';
     const wob = p => { const k = (noise(p[0] * .9 + p[1] * .7 + 20, p[2] * .9 + p[1] * .5 + 20) - .5) * .5; return k; };
-    const face = (o, u, v, n, l) => { const S = 5; for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) { const P = (i, j) => { const p = [0, 1, 2].map(k => o[k] + u[k] * i / S + v[k] * j / S), e = i * j * (S - i) * (S - j) ? 1 : 0, w = wob(p) * .9 * e; return p.map((q, k) => q + n[k] * w); }, U = (i, j) => [i / S * 2, j / S * 2]; const A = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a, b + 1]]; for (const [i, j] of A) { const t = U(i, j); V(P(i, j), n, t[0], t[1], l); } } };
+    const face = (o, u, v, n, l) => { const S = 5; for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) { const P = (i, j) => { const p = [0, 1, 2].map(k => o[k] + u[k] * i / S + v[k] * j / S), e = i * j * (S - i) * (S - j) ? 1 : 0, w = n[1] === 1 && Math.hypot(p[0] - MINE.lake[0], p[2] - MINE.lake[2]) < 2.4 ? -.05 * e : wob(p) * .9 * e; return p.map((q, k) => q + n[k] * w); }, U = (i, j) => [i / S * 2, j / S * 2]; const A = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a, b + 1]]; for (const [i, j] of A) { const t = U(i, j); V(P(i, j), n, t[0], t[1], l); } } };
     solid.box([X + 18, Y - .5, Z + 18], [19, .5, 19]); solid.box([X + 18, Y + HT + .5, Z + 18], [19, .5, 19]);
     for (const [cx, cz, hx, hz] of [[X - .5, Z + 18, .5, 19], [X + 36.5, Z + 18, .5, 19], [X + 18, Z - .5, 19, .5], [X + 18, Z + 36.5, 19, .5]]) solid.box([cx, Y + 2, cz], [hx, 2.5, hz]);
     for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
@@ -197,7 +199,7 @@ const MH = window.MH = {};
       const W = [[i - 1, j, [x, Y, z], [0, 0, C], [1, 0, 0]], [i + 1, j, [x + C, Y, z], [0, 0, C], [-1, 0, 0]], [i, j - 1, [x, Y, z], [C, 0, 0], [0, 0, 1]], [i, j + 1, [x, Y, z + C], [C, 0, 0], [0, 0, -1]]];
       for (const [a, b, o, u, n] of W) if (!op(a, b)) { face(o, u, [0, HT, 0], n, L.rock); if (rnd() < .5) { const s = .2 + rnd() * .6, hgt = .6 + rnd() * 1.6; ORES.push({ p: [o[0] + u[0] * s + n[0] * .12, Y + hgt, o[2] + u[2] * s + n[2] * .12], n, rich: rnd() < .22, hp: 3, t: 0, r: rnd() * 6 }); } }
       if ((i + j) % 2 === 0) { const wx = op(i - 1, j) || op(i + 1, j); for (const s of [1.72, -1.72]) box([x + 2 + (wx ? 0 : s), Y + HT / 2, z + 2 + (wx ? s : 0)], [.13, HT / 2, .13], 0, L.plank); box([x + 2, Y + HT - .22, z + 2], wx ? [.15, .14, 1.9] : [1.9, .14, .15], 0, L.plank); if ((i * 3 + j) % 4 < 2) { const c = [x + 2, Y + HT - .62, z + 2]; box(c, [.1, .13, .1], .4, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([c[0], c[1] - .1, c[2], 5]); } }
-      if (op(i + 1, j)) for (let k = 0; k < 6; k++) box([x + 2 + k * .67, Y + .05, z + 2], [.09, .04, .62], 0, L.plank, { ghost: true }); if (op(i + 1, j)) for (const s of [.42, -.42]) box([x + 4, Y + .13, z + 2 + s], [2, .04, .035], 0, L.rock, { ghost: true });
+      const rail = op(i + 1, j) && i + j < 15; if (rail) for (let k = 0; k < 6; k++) box([x + 2 + k * .67, Y + .05, z + 2], [.09, .04, .62], 0, L.plank, { ghost: true }); if (rail) for (const s of [.42, -.42]) box([x + 4, Y + .13, z + 2 + s], [2, .04, .035], 0, L.rock, { ghost: true });
     }
     { const c = [X + 10, Y + .62, Z + 10]; box(c, [.7, .36, .5], 0, L.plank); box([c[0], c[1] + .34, c[2]], [.55, .12, .38], 0, L.crystal, { e: .35 }); for (const a of [-.45, .45]) for (const b of [-.42, .42]) tube([c[0] + a, Y + .22, c[2] + b - .04], [c[0] + a, Y + .22, c[2] + b + .04], .17, .17, L.rock, 10, { cap: 1 }); }
   }
@@ -225,7 +227,7 @@ const MH = window.MH = {};
     for (const s of [-1, 1]) box([mx - .2, Y + 1.3, mz + s * 1.15], [.16, 1.3, .16], 0, L.plank); box([mx - .2, Y + 2.72, mz], [.2, .16, 1.45], 0, L.plank); LAMPS.push([mx + .7, Y + 2.2, mz, 6]);
     for (let k = 0; k < 16; k++) box([mx + .5 + k * .67, Y + .05, mz], [.09, .04, .62], 0, L.plank, { ghost: true }); for (const s of [.42, -.42]) box([mx + 5.5, Y + .13, mz + s], [5.3, .04, .035], 0, L.rock, { ghost: true });
     for (const [i, j] of [[9.6, 3], [7.5, 2], [7.5, 4], [4, 3], [3, 1], [3, 5], [1, 2], [1, 4]]) { const p = at(i, j, CAVE.h - .3); box(p, [.13, .16, .13], .4, L.crystal, { e: 1.2, ghost: true }); LAMPS.push([p[0], p[1] - .2, p[2], 5, j % 2 ? 0 : 1]); }
-    for (const [i, j, r] of [[2.3, 1.2, .35], [8.3, 4.8, .4], [5.3, 1.9, .3], [1.3, 4.2, .3]]) { const p = at(i, j, r * .5); blob(p, [r, r, r], L.rock, .25, 2); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .95); }
+    for (const [i, j, r] of [[2.3, 1.2, .35], [8.3, 4.8, .4], [1.3, 4.2, .3]]) { const p = at(i, j, r * .5); blob(p, [r, r, r], L.rock, .25, 2); solid.cap(p, [p[0], p[1] + .01, p[2]], r * .95); }
   }
   /* ---------- карты-помещения: сетка клеток ---------- */
   const MAPS = {

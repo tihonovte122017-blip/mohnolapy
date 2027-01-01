@@ -1,0 +1,9 @@
+{
+  "name": "mohnolapy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VR-игра «Мохнолапы» и её сервер",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}

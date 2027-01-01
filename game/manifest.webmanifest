@@ -1,0 +1,12 @@
+{
+  "name": "Мохнолапы",
+  "short_name": "Мохнолапы",
+  "description": "Бесплатная VR-игра: бегай на руках, прячься от монстров или стань монстром. 5 карт, водные уровни, игра с друзьями.",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141226",
+  "theme_color": "#141226",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

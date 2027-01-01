@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мохнолапы</title>
+<meta name="theme-color" content="#141226">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141226;color:#f5e6cf;font-family:"Trebuchet MS","Segoe UI",Roboto,sans-serif;text-align:center;padding:24px}
+#c{display:none}
+img{width:150px;height:150px}
+h1{font-size:clamp(36px,8vw,68px);margin:12px 0 4px;color:#ffc861;letter-spacing:.04em}
+p{font-size:20px;line-height:1.45;margin:10px auto;max-width:34em}
+button{font:bold 26px "Trebuchet MS","Segoe UI",sans-serif;padding:18px 40px;margin:14px 6px;border:0;border-radius:16px;background:#f0a742;color:#241505;cursor:pointer}
+button#in,button#mic{background:#3b3660;color:#fff}
+button:focus-visible{outline:4px solid #fff}
+button:disabled{opacity:.5}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="16" height="16"></canvas>
+<main>
+<img src="icon.svg" alt="">
+<h1>МОХНОЛАПЫ</h1>
+<p id="st" role="status">Проверяю шлем…</p>
+<button id="go" hidden>Играть в VR</button>
+<button id="mic" hidden>Разрешить микрофон</button>
+<button id="in" hidden>Установить на шлем</button>
+<p id="no" hidden>На компьютере и телефоне игра не запускается.</p>
+</main>
+<script src="world.js"></script>
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 'use strict';
 /* Сервер игры «Мохнолапы»: отдаёт файлы и соединяет игроков. Комнаты живут в памяти, на диск ничего не пишется. */
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net'), { WebSocketServer } = require('ws');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), { WebSocketServer } = require('ws');
 const PORT = +process.env.PORT || 8080, DIR = path.join(__dirname, 'game');
 const MAX = 8, MANUAL = 10, LAST = 40, NEAR = 25, TOTAL = 64;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8' };
@@ -14,14 +14,12 @@ const isKey = k => crypto.timingSafeEqual(Buffer.from(sha('mohnolapy:' + k)), Bu
 
 const rooms = new Map(), all = new Set();
 const end = (res, code, text = '', type = 'text/plain; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(text); };
-/* домашний интернет: последний адрес в X-Forwarded-For ставит сам вход кластера, подделать его нельзя. Внутренние адреса не годятся: они у всех одинаковые */
-const home = req => { const a = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim().replace(/^::ffff:/i, '').toLowerCase(); if (net.isIPv4(a)) return /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(a) ? '' : a; if (!net.isIPv6(a) || !/^[23]/.test(a)) return ''; const [l, r] = a.split('::'), h = l.split(':'); if (r !== undefined) { const q = r ? r.split(':') : []; while (h.length + q.length < 8) h.push('0'); h.push(...q); } return h.slice(0, 4).map(x => parseInt(x, 16).toString(16)).join(':'); };
 let tries = 0; setInterval(() => { tries = 0; }, 60000).unref();
 const server = http.createServer((req, res) => {
   const p = req.url.split('?')[0];
   if (p === '/owner' && req.method === 'POST') {
     /* владелец со своего компьютера выдаёт права шлему по номеру с панели */
-    if (++tries > 20) return end(res, 429); let s = ''; req.on('data', d => { s += d; if (s.length > 200) req.destroy(); }); req.on('end', () => { const [k, n] = s.split(' '); if (!isKey(k || '')) return end(res, 403); if (n === '*') { /* без номера: только если из того же дома в игре ровно один шлем */ const h = home(req), l = [...all].filter(x => h && x.home === h); if (l.length !== 1) return end(res, 409, (h ? 'home' : 'nohome') + ' ' + l.length + ' ' + all.size); send(l[0], 'O' + k); return end(res, 200, 'ok'); } const c = [...all].find(x => x.num === n); if (!c) return end(res, 404); send(c, 'O' + k); end(res, 200, 'ok'); }); return;
+    if (++tries > 20) return end(res, 429); let s = ''; req.on('data', d => { s += d; if (s.length > 200) req.destroy(); }); req.on('end', () => { const [k, n] = s.split(' '); if (!isKey(k || '')) return end(res, 403); const c = [...all].find(x => x.num === n); if (!c) return end(res, 404); send(c, 'O' + k); end(res, 200, 'ok'); }); return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405);
   if (p === '/servers') { const n = Array(LAST + 1).fill(0); for (const [k, r] of rooms) if (k[0] !== 'd') n[parseInt(k)] += r.length; return end(res, 200, JSON.stringify(n), 'application/json'); }
@@ -51,7 +49,7 @@ server.on('upgrade', (req, sock, head) => {
   sock.on('error', () => { }); let u, m, same = false; try { u = new URL(req.url, 'http://x'); m = ROOM.exec(u.searchParams.get('room') || ''); same = new URL(req.headers.origin).host === req.headers.host; } catch (e) { }
   if (!m || !same || u.pathname !== '/net' || all.size >= TOTAL) { sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
   wss.handleUpgrade(req, sock, head, ws => {
-    const sk = parseInt(u.searchParams.get('skill')), me = { ws, id: 0, adm: false, alive: true, num: '', home: home(req), skill: Math.max(0, Math.min(100, Number.isFinite(sk) ? sk : 30)) };
+    const sk = parseInt(u.searchParams.get('skill')), me = { ws, id: 0, adm: false, alive: true, num: '', skill: Math.max(0, Math.min(100, Number.isFinite(sk) ? sk : 30)) };
     do me.num = String(crypto.randomInt(1000, 10000)); while ([...all].some(x => x.num === me.num));
     ws.on('error', () => { }); const at = pick(m[1], m[2], u.searchParams.get('new') === '1', me); if (!at) { ws.send('F'); ws.close(); return; } all.add(me); const [name, room] = at; let t0 = Date.now(), cnt = 0;
     ws.on('pong', () => { me.alive = true; });

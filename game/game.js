@@ -723,7 +723,7 @@ h.cl = mix(h.cl || 0, h.grip || h.item ? 1 : h.held || h.a ? .1 : .32, .25); con
   /* ---------- превращение в монстра: курок на правой руке включает умение ---------- */
   const PAL = { 4: [[.42, .64, .36], [.27, .43, .27]], 5: [[.78, .76, .86], [.5, .49, .6]], 6: [[.72, .74, .84], [.4, .41, .5]], 7: [[.8, .33, .26], [.5, .2, .2]], 8: [[.17, .16, .22], [.09, .085, .13]], 9: [[.36, .26, .5], [.2, .14, .3]] };
   const hasMon = k => k === 9 || G.admin || !!G.own['m' + k], canForm = k => !k || G.admin || G.mode === 'hunt' && hasMon(k);
-  function setForm(k) { const h = P.hands[1]; if (k && h.item) { toss({ k: h.item, p: h.w.slice(), v: [0, 1, 0] }); h.item = null; } G.form = k; P.rp = null; P.dash = 0; h.a = null; h.held = false; h.cd = .1; if (k) { snd.growl(0, k); say(MON[k] + '!\n' + (k === 9 ? 'Лови руками' : k === 8 ? 'Левый стик — идти, правый вверх — прыжок\nБей киркой в стену и лезь' : { 4: 'Правый курок: верёвка хватает\nДержи — и забирай', 5: 'Замахнись и бей молотом', 6: 'Правый курок: бензопила', 7: 'Суперсила! Бей кулаками.\nСожми обе кнопки — разорвёшь' }[k]), 4); } }
+  function setForm(k) { const h = P.hands[1]; if (k && h.item) { toss({ k: h.item, p: h.w.slice(), v: [0, 1, 0] }); h.item = null; } G.form = k; P.rp = null; P.dash = 0; h.a = null; h.held = false; h.cd = .1; if (k) { snd.growl(0, k); say(MON[k] + '!\n' + (k === 9 ? 'Лови руками' : k === 8 ? 'Левый стик — идти, правый вверх — прыжок\nБей киркой в стену и лезь' : { 4: 'Правый курок: верёвка хватает\nДержи — и забирай', 5: 'Замахнись и бей молотом\nили врежься с разгона', 6: 'Правый курок: бензопила', 7: 'Суперсила! Бей кулаками и врезайся.\nСожми обе кнопки — разорвёшь' }[k]), 4); } }
   const midOf = m => add(m.p, [0, m.k === 2 ? 0 : .6, 0]);
   function aim(p, r) { let best = null, bd = r; for (const m of G.mons) { const d = len(sub(midOf(m), p)) - .3; if (d < bd) { bd = d; best = { m }; } } for (const o of NET.pl.values()) { const d = len(sub(o.h, p)) - .2 * o.S; if (d < bd) { bd = d; best = { o }; } } for (const o of G.dolls) { if (P.hands.some(h => h.dl && h.dl.d === o)) continue; const d = Math.min(len(sub(o.h, p)), len(sub(add(o.h, [0, -.3, 0]), p))) - .2; if (d < bd) { bd = d; best = { d: o }; } } return best; }
   function smash(x, d, f, st = 3) { if (P.hcd > 0) return; P.hcd = .35; const n = norm([d[0], 0, d[2]]); if (x.d) dieDoll(x.d, true); else if (x.m) { hitMon(x.m, n, f, st); burst(midOf(x.m), [.9, .9, 1], 8); snd.thump(x.m.p, 6); } else shove(x.o, n, Math.min(f, 12)); buzz(P.hands[1], 1, 90); }
@@ -739,7 +739,7 @@ h.cl = mix(h.cl || 0, h.grip || h.item ? 1 : h.held || h.a ? .1 : .32, .25); con
   }
   function formStep(dt) {
     const h = P.hands[1], f = G.form; P.act = false; P.dcd = Math.max(0, (P.dcd || 0) - dt); P.hcd = Math.max(0, (P.hcd || 0) - dt); if (!f || !h.ok || G.dead > 0 || G.out || P.dis) { P.rp = null; P.dash = 0; return; }
-    const on = !!h.trig, S = Math.max(1, G.S), R = m3m(rY(P.yaw), h.r), fw = m3v(R, [0, 0, -1]), loose = () => P.hands.forEach(a => { a.a = null; a.held = false; a.cd = .06; });
+    const on = !!h.trig, S = Math.max(1, G.S), run = Math.hypot(P.vel[0], P.vel[2]) > 3 * Math.sqrt(S), R = m3m(rY(P.yaw), h.r), fw = m3v(R, [0, 0, -1]), loose = () => P.hands.forEach(a => { a.a = null; a.held = false; a.cd = .06; });
     if (f === 4) {
       P.act = on; if (!on) { const d = P.rp && P.rp.st === 2 && P.rp.x.d; P.rp = null; if (d && G.dolls.includes(d)) freeDoll(d, h); return; } if (!P.rp) { P.rp = { p: h.w.slice(), d: norm(fw), st: 0 }; snd.tone(0, 300, 900, .2, .25, 'triangle'); buzz(h, .5, 40); } const r = P.rp;
       if (r.st === 0) { const to = add(r.p, r.d, 22 * S * dt), c = sweep(r.p, to, .05), x = aim(to, .35 * S); r.p = c ? c.p : to; if (x) { r.st = 2; r.x = x; buzz(h, 1, 80); } else if (c) { r.st = 1; snd.thump(r.p, 3); buzz(h, .7, 60); } else if (len(sub(r.p, h.w)) > ROPE * S) r.st = 3; }
@@ -749,9 +749,11 @@ h.cl = mix(h.cl || 0, h.grip || h.item ? 1 : h.held || h.a ? .1 : .32, .25); con
         if (a && my(a) && G.mons.includes(a)) { const g = sub(add(hp, [0, -.6, 0]), a.p), l = len(g), v = 9 * S * dt; a.p = l > v ? add(a.p, g, v / l) : add(a.p, g); a.v = [0, 0, 0]; a.stun = Math.max(a.stun, .6); r.p = midOf(a); return; }
         if (a ? !G.mons.includes(a) : !NET.pl.has(o.id)) { r.st = 3; return; } r.p = a ? midOf(a) : add(o.h, [0, -.25 * o.S, 0]); const d = sub(h.w, r.p), l = len(d); if (l > ROPE * S * 1.3) r.st = 3; else if (l > S && (r.cd = (r.cd || 0) - dt) <= 0) { r.cd = .15; if (a) hitMon(a, norm([d[0], 0, d[2]]), 5, .4, true); else to(o.id, { t: 'pull', d: mul(d, 1 / l) }); } }
     } else if (f === 5) {
-      /* молот: бьёшь сам, замахом руки */
-      if (len(h.v) > 1.6) { const x = aim(add(h.w, fw, .08 * G.S), .26 * S); if (x) smash(x, m3v(rY(P.yaw), h.v), 17, 4); }
+      /* молот: бьёшь замахом руки или с разгона */
+      if (run || len(h.v) > 1.6) { const x = aim(add(h.w, fw, .08 * G.S), .26 * S); if (x) smash(x, run ? P.vel : m3v(rY(P.yaw), h.v), 17, 4); }
     } else if (f === 7) {
+      /* с разгона сбивает всем телом */
+      if (run && !P.hands.some(a => a.tr)) { const x = aim(add(add(P.head, [0, -.25 * G.S, 0]), norm([P.vel[0], 0, P.vel[2]]), .2 * G.S), .42 * S); if (x) smash(x, P.vel, 18, 4); }
       for (const a of P.hands) { if (!a.ok) continue; const sq = a.grip && a.trig; if (!sq) a.rip = false; else if (!a.rip) a.rip = ripUp(a); if (!a.rip && !a.dl && !a.tr && !a.bit && len(a.v) > 2.4) { const x = aim(a.w, .2 * S); if (x) smash(x, m3v(rY(P.yaw), a.v), 18, 4); } }    } else if (f === 6) {
       P.act = on; if (!on) return; P.nz = (P.nz || 0) - dt; if (P.nz <= 0) { P.nz = .12; snd.tone(0, 115 + rnd() * 30, 95, .15, .12, 'sawtooth'); buzz(h, .25, 40); } for (const l of [.2, .45]) { const x = aim(add(h.w, fw, l * G.S), .2 * S); if (x) smash(x, fw, 10); }
     }
